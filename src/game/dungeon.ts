@@ -11,7 +11,7 @@ export interface CellDoors {
   E: boolean;
 }
 
-export type RoomType = 'none' | 'start' | 'combat' | 'shop' | 'treasure' | 'boss';
+export type RoomType = 'none' | 'start' | 'combat' | 'shop' | 'treasure' | 'boss' | 'shrine';
 
 export interface ShopPedestal {
   x: number;
@@ -43,6 +43,7 @@ export interface ShrineProp {
   y: number;
   kind: 'blood' | 'fortune' | 'spring';
   used: boolean;
+  pactId?: string;
 }
 
 export interface DungeonCell {
@@ -56,6 +57,8 @@ export interface DungeonCell {
   dist: number;
   wavesTotal: number;
   waveCur: number;
+  wave?: number;
+  maxWaves?: number;
   doors: CellDoors;
   locked: boolean;
   chest: ChestProp | null;

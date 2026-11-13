@@ -134,13 +134,11 @@ export default function App() {
   const isPlaying = gameState === 'camp' || gameState === 'play';
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#040806] select-none">
+    <div className="fixed inset-0 w-full h-full overflow-hidden bg-[#040806] select-none p-0 m-0 border-0">
       {/* 60 FPS Fullscreen Edge-to-Edge Pixel-Art Canvas (Zero Boxed Borders, Zero Stretching) */}
       <canvas
         ref={canvasRef}
-        width={W * Z}
-        height={H * Z}
-        className={`w-screen h-screen block image-rendering-pixelated ${
+        className={`fixed inset-0 w-full h-full block image-rendering-pixelated ${
           isPlaying ? 'cursor-none' : 'cursor-default'
         }`}
         data-testid="game-canvas"

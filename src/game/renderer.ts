@@ -103,11 +103,16 @@ export function drawWeather(eng: GameEngine) {
 
   g.save();
 
+  const vx = -(eng.viewOx || 0);
+  const vy = -(eng.viewOy || 0);
+  const vw = eng.viewW || W;
+  const vh = eng.viewH || H;
+
   // 1. Swamp storm & acid drizzle fog overlay (reduces visibility slightly)
   if (w.fogDensity > 0) {
     const stormTint = w.type === 'swamp_storm' ? 'rgba(6, 22, 14, ' : 'rgba(10, 30, 18, ';
     g.fillStyle = `${stormTint}${w.fogDensity})`;
-    g.fillRect(0, 0, W, H);
+    g.fillRect(vx, vy, vw, vh);
   }
 
   // 2. Acid rain streaks
@@ -128,7 +133,7 @@ export function drawWeather(eng: GameEngine) {
   if (w.flashAlpha > 0) {
     g.globalAlpha = w.flashAlpha;
     g.fillStyle = '#e0f7fa';
-    g.fillRect(0, 0, W, H);
+    g.fillRect(vx, vy, vw, vh);
   }
 
   g.restore();
@@ -412,10 +417,12 @@ export function drawMenuDiorama(eng: GameEngine) {
   g.imageSmoothingEnabled = false;
 
   // 1. Deep 16-bit Pixel Swamp Night Water Tiles & Dithered Depth (Full Widescreen Coverage)
-  const startTileX = -Math.ceil((eng.viewOx || 0) / 32) - 1;
-  const endTileX = 15 + Math.ceil((eng.viewOx || 0) / 32) + 1;
-  const startTileY = -Math.ceil((eng.viewOy || 0) / 32) - 1;
-  const endTileY = 10 + Math.ceil((eng.viewOy || 0) / 32) + 1;
+  const padX = Math.ceil(((eng.viewOx || 0) + 96) / 32);
+  const padY = Math.ceil(((eng.viewOy || 0) + 96) / 32);
+  const startTileX = -padX;
+  const endTileX = 15 + padX;
+  const startTileY = -padY;
+  const endTileY = 10 + padY;
 
   for (let i = startTileX; i < endTileX; i++) {
     for (let j = startTileY; j < endTileY; j++) {
@@ -446,8 +453,8 @@ export function drawMenuDiorama(eng: GameEngine) {
   }
 
   // 2. Top Silhouetted Swamp Canopy & Hanging Pixel Vines across full widescreen top edge
-  const minX = -(eng.viewOx || 0);
-  const maxX = W + (eng.viewOx || 0);
+  const minX = -(eng.viewOx || 0) - 32;
+  const maxX = W + (eng.viewOx || 0) + 32;
   const topY = -(eng.viewOy || 0);
   g.fillStyle = '#040c07';
   g.fillRect(minX, topY, maxX - minX, 18);
@@ -585,11 +592,18 @@ export function drawMenuDiorama(eng: GameEngine) {
     }
   }
 
-  // 5. Glowing Bioluminescent Pixel Fireflies & Swamp Spores
+  // 5. Glowing Bioluminescent Pixel Fireflies & Swamp Spores across full widescreen
+  const fullMinX = -(eng.viewOx || 0);
+  const fullMaxX = W + (eng.viewOx || 0);
+  const fullSpanX = Math.max(W, fullMaxX - fullMinX);
+  const fullMinY = -(eng.viewOy || 0);
+  const fullMaxY = H + (eng.viewOy || 0);
+  const fullSpanY = Math.max(H, fullMaxY - fullMinY);
+
   g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 26; i++) {
-    const fx = Math.round(((i * 83 + Math.sin(t * 0.9 + i) * 55 + W) % W) / 2) * 2;
-    const fy = Math.round(((i * 59 + Math.cos(t * 1.1 + i * 2) * 45 + H) % H) / 2) * 2;
+  for (let i = 0; i < 32; i++) {
+    const fx = Math.round((fullMinX + ((i * 83 + Math.sin(t * 0.9 + i) * 55 + fullSpanX * 10) % fullSpanX)) / 2) * 2;
+    const fy = Math.round((fullMinY + ((i * 59 + Math.cos(t * 1.1 + i * 2) * 45 + fullSpanY * 10) % fullSpanY)) / 2) * 2;
     const col = i % 3 === 0 ? '#00e5ff' : i % 2 ? '#76ff03' : '#ffd54f';
     g.globalAlpha = 0.38 + Math.sin(t * 4.5 + i) * 0.28;
     g.drawImage(glow(col), fx - 14, fy - 14, 28, 28);
@@ -598,7 +612,7 @@ export function drawMenuDiorama(eng: GameEngine) {
   }
   g.globalCompositeOperation = 'source-over';
   g.globalAlpha = 1;
-  g.drawImage(eng.VIG, 0, 0);
+  g.drawImage(eng.VIG, fullMinX, fullMinY, fullSpanX, fullSpanY);
   g.restore();
 }
 
@@ -1186,7 +1200,7 @@ export function renderCampScene(eng: GameEngine) {
   drawCasingsAndBeams(eng);
   for (const b of eng.myB.concat(eng.rB)) eng.drawBullet(b);
   eng.drawParticles();
-  g.drawImage(eng.VIG, 0, 0);
+  g.drawImage(eng.VIG, -(eng.viewOx || 0), -(eng.viewOy || 0), eng.viewW || W, eng.viewH || H);
 
   // Top-left Crisp Economy HUD Box in Camp anchored to true fullscreen top-left corner
   const hudX = -eng.viewOx + 8;
@@ -1796,11 +1810,16 @@ export function renderPlayScene(eng: GameEngine) {
   for (const b of eng.myB.concat(eng.rB)) eng.drawBullet(b, false);
   eng.drawParticles();
   drawWeather(eng);
-  g.drawImage(eng.VIG, 0, 0);
+  const fullVx = -(eng.viewOx || 0);
+  const fullVy = -(eng.viewOy || 0);
+  const fullVw = eng.viewW || W;
+  const fullVh = eng.viewH || H;
+
+  g.drawImage(eng.VIG, fullVx, fullVy, fullVw, fullVh);
 
   if (eng.fl > 0) {
     g.fillStyle = `rgba(255, 20, 40, ${eng.fl * 0.26})`;
-    g.fillRect(0, 0, W, H);
+    g.fillRect(fullVx, fullVy, fullVw, fullVh);
   }
 
   // 13. Crisp Pixel-Art HUD Overlay
@@ -1809,7 +1828,7 @@ export function renderPlayScene(eng: GameEngine) {
 
   if (eng.tr > 0) {
     g.fillStyle = `rgba(0, 0, 0, ${eng.tr})`;
-    g.fillRect(0, 0, W, H);
+    g.fillRect(fullVx, fullVy, fullVw, fullVh);
   }
 }
 

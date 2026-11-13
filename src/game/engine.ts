@@ -114,6 +114,7 @@ import {
   SHRINE_PAL,
   CRYSTAL_MAT,
   SWAMP_RUNES,
+  PACT_LIST,
 } from './constants.ts';
 import {
   calculateZ,
@@ -311,6 +312,18 @@ export interface Player {
   puff: number;
   wf: number;
   ch: number;
+  whipReach?: number;
+}
+
+export interface SwampBubble {
+  x: number;
+  y: number;
+  r: number;
+  maxR: number;
+  pop: number;
+  col: string;
+  spd: number;
+  timer?: number;
 }
 
 export interface Bullet {
@@ -473,7 +486,8 @@ export class GameEngine {
   ARCS: Array<{ x1: number; y1: number; x2: number; y2: number; l: number }> = [];
   TABLES: TableProp[] = [];
   PROPS: DestructibleProp[] = [];
-  FLORA: Array<{ x: number; y: number; t: number }> = [];
+  FLORA: Array<{ x: number; y: number; t: number; phase?: number }> = [];
+  swampBubbles: SwampBubble[] = [];
   CASINGS: Array<{ x: number; y: number; z: number; vx: number; vy: number; vz: number; l: number; col: string }> = [];
   GHOSTS: Array<{ x: number; y: number; z: number; l: number }> = [];
   P: Particle[] = [];
@@ -529,6 +543,12 @@ export class GameEngine {
   touchState = { lx: 0, ly: 0, rx: 0, ry: 0, lActive: false, rActive: false };
 
   shake = 0;
+  trauma = 0;
+  shakeX = 0;
+  shakeY = 0;
+  shakeAngle = 0;
+  shakeTime = 0;
+  frogTrailTimer = 0;
   hs = 0;
   tr = 0;
   fl = 0;
@@ -619,6 +639,7 @@ export class GameEngine {
   viewOy = 0;
 
   audioCtx: AudioContext | null = null;
+  noiseBuffer: AudioBuffer | null = null;
   running = false;
   lastTime = now();
   boundLoop: () => void;
@@ -677,53 +698,58 @@ export class GameEngine {
 
   drawFullscreenMarginBackdrop(g: CanvasRenderingContext2D) {
     if (this.viewOx <= 0 && this.viewOy <= 0) {
-      g.fillStyle = '#040806';
+      g.fillStyle = '#020403';
       g.fillRect(0, 0, this.viewW, this.viewH);
       return;
     }
 
-    if (this.ST === 'camp') {
-      // Seamless swamp forest tiles across full widescreen margin
+    if (this.ST === 'menu') {
+      // Seamless swamp night water tiles aligned to center grid across full widescreen
       for (let x = 0; x < this.viewW; x += 32) {
         for (let y = 0; y < this.viewH; y += 32) {
-          if (
-            x >= this.viewOx &&
-            x + 32 <= this.viewOx + W &&
-            y >= this.viewOy &&
-            y + 32 <= this.viewOy + H
-          ) {
-            continue;
-          }
-          const ti = ((x / 32) | 0) + ((y / 32) | 0);
-          g.fillStyle = ti % 2 === 0 ? '#0c1a10' : '#0f2014';
+          const ti = Math.floor((x - this.viewOx) / 32) + Math.floor((y - this.viewOy) / 32);
+          const checker = Math.abs(ti) % 2 === 0;
+          g.fillStyle = checker ? '#081810' : '#0b2015';
           g.fillRect(x, y, 32, 32);
-          g.fillStyle = '#152b1b';
-          g.fillRect(x + 6, y + 8, 4, 4);
-          g.fillRect(x + 20, y + 18, 4, 4);
         }
       }
       return;
     }
 
-    // Play scene: seamless biome chiseled outer dungeon stone wall across full widescreen margin
-    const th = TH[this.wd?.bIdx || 0] || TH[0];
-    g.fillStyle = '#060c08';
+    // In roguelikes (The Binding of Isaac / Enter the Gungeon), the entire area outside
+    // the room architecture is deep dark abyss/void (#020403) framing the active chamber.
+    g.fillStyle = '#020403';
     g.fillRect(0, 0, this.viewW, this.viewH);
-    for (let x = 0; x < this.viewW; x += 16) {
-      for (let y = 0; y < this.viewH; y += 8) {
-        if (
-          x >= this.viewOx + M &&
-          x + 16 <= this.viewOx + W - M &&
-          y >= this.viewOy + M &&
-          y + 8 <= this.viewOy + H - M
-        ) {
-          continue;
-        }
-        const isLight = (((x / 16) | 0) + ((y / 8) | 0)) % 2 === 0;
-        g.fillStyle = isLight ? th.wl : th.w;
-        g.fillRect(x + 1, y + 1, 14, 6);
-      }
+
+    const roomLeft = this.viewOx;
+    const roomTop = this.viewOy;
+    const roomRight = this.viewOx + W;
+    const roomBottom = this.viewOy + H;
+
+    // Atmospheric deep void framing outside room boundaries
+    g.save();
+    g.fillStyle = '#010201';
+    if (roomLeft > 0) g.fillRect(0, 0, roomLeft, this.viewH);
+    if (this.viewW > roomRight) g.fillRect(roomRight, 0, this.viewW - roomRight, this.viewH);
+    if (roomTop > 0) g.fillRect(0, 0, this.viewW, roomTop);
+    if (this.viewH > roomBottom) g.fillRect(0, roomBottom, this.viewW, this.viewH - roomBottom);
+
+    // Soft abyss shadow gradient right along the outer room borders
+    if (roomLeft > 0) {
+      const gradL = g.createLinearGradient(roomLeft, 0, Math.max(0, roomLeft - 36), 0);
+      gradL.addColorStop(0, 'rgba(0, 0, 0, 0.7)');
+      gradL.addColorStop(1, 'rgba(0, 0, 0, 0.98)');
+      g.fillStyle = gradL;
+      g.fillRect(0, 0, roomLeft, this.viewH);
     }
+    if (this.viewW > roomRight) {
+      const gradR = g.createLinearGradient(roomRight, 0, Math.min(this.viewW, roomRight + 36), 0);
+      gradR.addColorStop(0, 'rgba(0, 0, 0, 0.7)');
+      gradR.addColorStop(1, 'rgba(0, 0, 0, 0.98)');
+      g.fillStyle = gradR;
+      g.fillRect(roomRight, 0, this.viewW - roomRight, this.viewH);
+    }
+    g.restore();
   }
 
   loadProgress() {
@@ -1083,15 +1109,18 @@ export class GameEngine {
   }
 
   initVignette() {
+    const vw = 800;
+    const vh = 500;
     const k = document.createElement('canvas');
-    k.width = W;
-    k.height = H;
+    k.width = vw;
+    k.height = vh;
     const x = k.getContext('2d')!;
-    const r = x.createRadialGradient(240, 160, 100, 240, 160, 285);
-    r.addColorStop(0, '#0000');
-    r.addColorStop(1, '#000a');
+    const r = x.createRadialGradient(vw / 2, vh / 2, 120, vw / 2, vh / 2, Math.hypot(vw, vh) * 0.52);
+    r.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    r.addColorStop(0.68, 'rgba(0, 0, 0, 0.25)');
+    r.addColorStop(1, 'rgba(0, 0, 0, 0.76)');
     x.fillStyle = r;
-    x.fillRect(0, 0, W, H);
+    x.fillRect(0, 0, vw, vh);
     this.VIG = k;
   }
 
@@ -1366,14 +1395,292 @@ export class GameEngine {
     }
   }
 
-  snd(f: number, d: number, ty: OscillatorType = 'square', v = 0.05, sl = 0) {
-    if (this.CFG.muted || this.CFG.sfx <= 0) return;
+  ensureAudio(): AudioContext | null {
+    if (this.CFG.muted || this.CFG.sfx <= 0) return null;
     try {
-      this.audioCtx = this.audioCtx || new (window.AudioContext || (window as any).webkitAudioContext)();
-      if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
-      const o = this.audioCtx.createOscillator();
-      const gn = this.audioCtx.createGain();
-      const t = this.audioCtx.currentTime;
+      if (!this.audioCtx) {
+        this.audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      }
+      if (this.audioCtx.state === 'suspended') {
+        this.audioCtx.resume();
+      }
+      return this.audioCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  getNoiseBuffer(): AudioBuffer | null {
+    const ctx = this.ensureAudio();
+    if (!ctx) return null;
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const bufferSize = Math.floor(ctx.sampleRate * 0.45);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      last = last * 0.65 + white * 0.35;
+      data[i] = (last + white * 0.5) * 0.7;
+    }
+    this.noiseBuffer = buffer;
+    return buffer;
+  }
+
+  /**
+   * Procedural Retro 8-Bit Jump SFX:
+   * Upward exponential pitch chirp with square and triangle harmonics
+   */
+  sfxJump() {
+    const ctx = this.ensureAudio();
+    if (!ctx) return;
+    try {
+      const t = ctx.currentTime;
+      const vol = 0.07 * this.CFG.sfx;
+
+      // Primary retro square chirp (140Hz -> 420Hz)
+      const osc1 = ctx.createOscillator();
+      const gn1 = ctx.createGain();
+      osc1.type = 'square';
+      osc1.frequency.setValueAtTime(140, t);
+      osc1.frequency.exponentialRampToValueAtTime(420, t + 0.11);
+      gn1.gain.setValueAtTime(vol * 0.75, t);
+      gn1.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      osc1.connect(gn1);
+      gn1.connect(ctx.destination);
+      osc1.start(t);
+      osc1.stop(t + 0.12);
+
+      // Sub-harmonic triangle body (90Hz -> 260Hz)
+      const osc2 = ctx.createOscillator();
+      const gn2 = ctx.createGain();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(90, t);
+      osc2.frequency.exponentialRampToValueAtTime(260, t + 0.11);
+      gn2.gain.setValueAtTime(vol * 0.85, t);
+      gn2.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      osc2.connect(gn2);
+      gn2.connect(ctx.destination);
+      osc2.start(t);
+      osc2.stop(t + 0.12);
+    } catch {}
+  }
+
+  /**
+   * Procedural Retro Dash / Swoosh SFX:
+   * Dynamic bandpass-filtered noise rush combined with a rapid falling pitch transient
+   */
+  sfxDash() {
+    const ctx = this.ensureAudio();
+    if (!ctx) return;
+    try {
+      const t = ctx.currentTime;
+      const vol = 0.08 * this.CFG.sfx;
+      const noise = this.getNoiseBuffer();
+
+      if (noise) {
+        const noiseSrc = ctx.createBufferSource();
+        noiseSrc.buffer = noise;
+        const bq = ctx.createBiquadFilter();
+        bq.type = 'bandpass';
+        bq.Q.setValueAtTime(2.2, t);
+        bq.frequency.setValueAtTime(1400, t);
+        bq.frequency.exponentialRampToValueAtTime(280, t + 0.14);
+
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(vol * 0.9, t);
+        nGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+
+        noiseSrc.connect(bq);
+        bq.connect(nGain);
+        nGain.connect(ctx.destination);
+        noiseSrc.start(t);
+        noiseSrc.stop(t + 0.14);
+      }
+
+      // Tonal air slice
+      const osc = ctx.createOscillator();
+      const gn = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(320, t);
+      osc.frequency.exponentialRampToValueAtTime(80, t + 0.13);
+      gn.gain.setValueAtTime(vol * 0.5, t);
+      gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+      osc.connect(gn);
+      gn.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.13);
+    } catch {}
+  }
+
+  /**
+   * Procedural Retro Hit Impact SFX:
+   * Punchy low square drop + crunchy high-frequency noise pop
+   */
+  sfxHit(isPlayer = false, isCrit = false) {
+    const ctx = this.ensureAudio();
+    if (!ctx) return;
+    try {
+      const t = ctx.currentTime;
+      const baseVol = (isPlayer ? 0.11 : isCrit ? 0.085 : 0.065) * this.CFG.sfx;
+      const dur = isPlayer ? 0.22 : 0.09;
+
+      // Tonal thud
+      const startF = isPlayer ? 130 : isCrit ? 260 : 190;
+      const endF = isPlayer ? 32 : isCrit ? 48 : 42;
+      const osc = ctx.createOscillator();
+      const gn = ctx.createGain();
+      osc.type = isPlayer ? 'sawtooth' : 'square';
+      osc.frequency.setValueAtTime(startF, t);
+      osc.frequency.exponentialRampToValueAtTime(endF, t + dur);
+      gn.gain.setValueAtTime(baseVol, t);
+      gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(gn);
+      gn.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur);
+
+      // Crunchy noise impact click
+      const noise = this.getNoiseBuffer();
+      if (noise) {
+        const noiseSrc = ctx.createBufferSource();
+        noiseSrc.buffer = noise;
+        const bq = ctx.createBiquadFilter();
+        bq.type = 'highpass';
+        bq.frequency.setValueAtTime(isPlayer ? 400 : 900, t);
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(baseVol * 0.95, t);
+        nGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+        noiseSrc.connect(bq);
+        bq.connect(nGain);
+        nGain.connect(ctx.destination);
+        noiseSrc.start(t);
+        noiseSrc.stop(t + 0.05);
+      }
+    } catch {}
+  }
+
+  /**
+   * Procedural Retro Shoot / Spit SFX:
+   * Chiptune laser / bubble pop / whip snap / scatter blast per weapon
+   */
+  sfxShoot(weaponIndex = 0) {
+    const ctx = this.ensureAudio();
+    if (!ctx) return;
+    try {
+      const t = ctx.currentTime;
+      const vol = 0.055 * this.CFG.sfx;
+
+      if (weaponIndex === 3) {
+        // Dart: Whip lash snap (noise crack + high pulse pop)
+        const noise = this.getNoiseBuffer();
+        if (noise) {
+          const nSrc = ctx.createBufferSource();
+          nSrc.buffer = noise;
+          const bq = ctx.createBiquadFilter();
+          bq.type = 'bandpass';
+          bq.frequency.setValueAtTime(2200, t);
+          bq.frequency.exponentialRampToValueAtTime(450, t + 0.06);
+          const nGain = ctx.createGain();
+          nGain.gain.setValueAtTime(vol * 1.2, t);
+          nGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+          nSrc.connect(bq);
+          bq.connect(nGain);
+          nGain.connect(ctx.destination);
+          nSrc.start(t);
+          nSrc.stop(t + 0.06);
+        }
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(620, t);
+        o.frequency.exponentialRampToValueAtTime(140, t + 0.05);
+        g.gain.setValueAtTime(vol * 0.8, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start(t);
+        o.stop(t + 0.05);
+      } else if (weaponIndex === 1) {
+        // Acid / Poison Spit: bubbly organic frequency rise and pop
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(260, t);
+        o.frequency.exponentialRampToValueAtTime(540, t + 0.045);
+        o.frequency.exponentialRampToValueAtTime(180, t + 0.08);
+        g.gain.setValueAtTime(vol * 0.9, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start(t);
+        o.stop(t + 0.08);
+      } else if (weaponIndex === 4) {
+        // Heavy Spore Scatter (Shotgun): crunchy dual-oscillator blast
+        const o1 = ctx.createOscillator();
+        const o2 = ctx.createOscillator();
+        const g = ctx.createGain();
+        o1.type = 'sawtooth';
+        o2.type = 'square';
+        o1.frequency.setValueAtTime(230, t);
+        o1.frequency.exponentialRampToValueAtTime(55, t + 0.12);
+        o2.frequency.setValueAtTime(190, t);
+        o2.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+        g.gain.setValueAtTime(vol * 1.3, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+        o1.connect(g);
+        o2.connect(g);
+        g.connect(ctx.destination);
+        o1.start(t);
+        o2.start(t);
+        o1.stop(t + 0.12);
+        o2.stop(t + 0.12);
+      } else if (weaponIndex === 5) {
+        // Energy / Zap Beam: dual detuned square wave laser sizzle
+        const o1 = ctx.createOscillator();
+        const o2 = ctx.createOscillator();
+        const g = ctx.createGain();
+        o1.type = 'square';
+        o2.type = 'square';
+        o1.frequency.setValueAtTime(680, t);
+        o1.frequency.exponentialRampToValueAtTime(180, t + 0.11);
+        o2.frequency.setValueAtTime(688, t);
+        o2.frequency.exponentialRampToValueAtTime(184, t + 0.11);
+        g.gain.setValueAtTime(vol * 0.9, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+        o1.connect(g);
+        o2.connect(g);
+        g.connect(ctx.destination);
+        o1.start(t);
+        o2.start(t);
+        o1.stop(t + 0.11);
+        o2.stop(t + 0.11);
+      } else {
+        // Default (Fly / Cricket Spit): classic arcade 8-bit laser blip
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'square';
+        o.frequency.setValueAtTime(540, t);
+        o.frequency.exponentialRampToValueAtTime(190, t + 0.075);
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start(t);
+        o.stop(t + 0.08);
+      }
+    } catch {}
+  }
+
+  snd(f: number, d: number, ty: OscillatorType = 'square', v = 0.05, sl = 0) {
+    const ctx = this.ensureAudio();
+    if (!ctx) return;
+    try {
+      const o = ctx.createOscillator();
+      const gn = ctx.createGain();
+      const t = ctx.currentTime;
       const vol = v * this.CFG.sfx;
       o.type = ty;
       o.frequency.setValueAtTime(f, t);
@@ -1381,14 +1688,20 @@ export class GameEngine {
       gn.gain.setValueAtTime(vol, t);
       gn.gain.exponentialRampToValueAtTime(0.0008, t + d);
       o.connect(gn);
-      gn.connect(this.audioCtx.destination);
+      gn.connect(ctx.destination);
       o.start();
       o.stop(t + d);
     } catch (e) {}
   }
 
+  addTrauma(v: number) {
+    const mult = this.CFG.shake ?? 1;
+    this.trauma = Math.min(0.85, this.trauma + v * 0.65 * mult);
+    this.shake = Math.max(this.shake, this.trauma * 7.5 * mult);
+  }
+
   addShake(v: number) {
-    this.shake = Math.max(this.shake, v * this.CFG.shake);
+    this.addTrauma(v / 14);
   }
 
   addHitStop(v: number) {
@@ -1598,6 +1911,80 @@ export class GameEngine {
       });
     }
     if (this.P.length > 650) this.P.splice(0, this.P.length - 650);
+  }
+
+  emitFrogMovementTrail(dt: number, moveInputMag: number) {
+    if (this.me.dead) return;
+    const isMoving = moveInputMag > 0.08 || Math.hypot(this.me.mvx || 0, this.me.mvy || 0) > 15;
+    const isAirborne = this.me.z > 2;
+
+    if (!isMoving && !isAirborne) return;
+
+    this.frogTrailTimer += dt;
+    const interval = isAirborne ? 0.035 : 0.046;
+
+    if (this.frogTrailTimer >= interval) {
+      this.frogTrailTimer = 0;
+
+      const frogColor = CH[this.me.ch]?.a || '#69f0ae';
+      const moveAng = Math.atan2(this.me.mvy || 0, this.me.mvx || 0);
+      const trailAngle = isMoving ? moveAng + Math.PI : this.me.ang + Math.PI;
+      const dist = 3 + Math.random() * 4;
+      const px = this.me.x + Math.cos(trailAngle) * dist + (Math.random() - 0.5) * 4;
+      const py = this.me.y + 7 - this.me.z + Math.sin(trailAngle) * dist + (Math.random() - 0.5) * 3;
+
+      const isApex = this.me.its.length >= 5 || Object.keys(this.me.syn).length > 0;
+      const trailColors = [
+        frogColor,
+        frogColor,
+        '#ffffff',
+        isApex ? '#ffd54f' : this.me.ch === 2 ? '#84ffff' : this.me.ch === 1 ? '#ff80ab' : this.me.ch === 3 ? '#ffd54f' : '#b9f6ca',
+      ];
+      const col = trailColors[Math.floor(Math.random() * trailColors.length)];
+
+      const isSpark = isAirborne && Math.random() < 0.35;
+      this.P.push({
+        x: px,
+        y: py,
+        ox: px,
+        oy: py,
+        vx: -Math.cos(trailAngle) * (4 + Math.random() * 9) + (Math.random() - 0.5) * 8,
+        vy: -Math.sin(trailAngle) * (4 + Math.random() * 7) - (isAirborne ? 8 : 3),
+        g: isAirborne ? 8 : 16,
+        l: 0.28 + Math.random() * 0.18,
+        m: 0.46,
+        c: col,
+        c2: '#ffffff',
+        s: isAirborne ? 1.5 + Math.random() * 1.2 : 2.0 + Math.random() * 1.4,
+        shape: isSpark ? 'spark' : 'droplet',
+        glow: 0.4,
+        bf: this.me.y + 10,
+        bnc: 0.45,
+        drag: 2.2,
+      });
+
+      // Subtle water ripple ring on swamp floor when moving along the floor
+      if (!isAirborne && Math.random() < 0.28) {
+        this.P.push({
+          x: this.me.x,
+          y: this.me.y + 9,
+          ox: this.me.x,
+          oy: this.me.y + 9,
+          vx: 0,
+          vy: 0,
+          g: 0,
+          l: 0.22,
+          m: 0.22,
+          c: frogColor,
+          s: 7.0,
+          shape: 'ring',
+          glow: 0.35,
+          drag: 1,
+        });
+      }
+
+      if (this.P.length > 700) this.P.splice(0, this.P.length - 700);
+    }
   }
 
   dust(x: number, y: number, c: string, n: number) {
@@ -1917,7 +2304,8 @@ export class GameEngine {
     this.me.jvx = dx * this.me.sp * 1.72;
     this.me.jvy = dy * this.me.sp * 1.72;
     this.dust(this.me.x, this.me.y + 8, '#b9f6ca', 10);
-    this.snd(310, 0.14, 'sine', 0.06, 280);
+    this.sfxJump();
+    if (dl > 0.1) this.sfxDash();
   }
 
   updatePlayerZAndMove(dt: number) {
@@ -1950,6 +2338,7 @@ export class GameEngine {
         this.me.z = 0;
         this.me.j = 0.38;
         this.dust(this.me.x, this.me.y + 10, '#a5d6a7', 11);
+        this.addTrauma(0.24);
         this.snd(190, 0.08, 'triangle', 0.05, -70);
         if (this.ST === 'play') this.breakNearbyProps(this.me.x, this.me.y, 24);
       }
@@ -1966,19 +2355,13 @@ export class GameEngine {
       if (l > 0.1) {
         this.me.wf = ((this.TT * 12) | 0) % 2;
         this.me.v += Math.sin(this.TT * 24) * 1.1;
-        if (Math.random() < dt * 15) {
-          const isApex = this.me.its.length >= 5 || Object.keys(this.me.syn).length > 0;
-          this.dust(
-            this.me.x,
-            this.me.y + 11,
-            isApex ? CH[this.me.ch].a : slowMult < 1 ? '#26c6da' : '#66bb6a',
-            1
-          );
-        }
       } else {
         this.me.wf = 0;
       }
     }
+
+    // Dedicated 'Sapeca' Movement Trail Particle System
+    this.emitFrogMovementTrail(dt, l);
 
     this.me.x += this.me.mvx * dt;
     this.me.y += this.me.mvy * dt;
@@ -1992,16 +2375,24 @@ export class GameEngine {
       this.me.ay = sy / sl;
       this.me.ang = Math.atan2(this.me.ay, this.me.ax);
       const aimDist = 36 + Math.min(1, sl) * 68;
-      this.mouse.x = clamp(this.me.x + this.me.ax * aimDist, 14, W - 14);
-      this.mouse.y = clamp(this.me.y - 6 - this.me.z + this.me.ay * aimDist, 14, H - 14);
+      const minAimX = -this.viewOx + 14;
+      const maxAimX = W + this.viewOx - 14;
+      const minAimY = -this.viewOy + 14;
+      const maxAimY = H + this.viewOy - 14;
+      this.mouse.x = clamp(this.me.x + this.me.ax * aimDist, minAimX, maxAimX);
+      this.mouse.y = clamp(this.me.y - 6 - this.me.z + this.me.ay * aimDist, minAimY, maxAimY);
     } else if (!this.mouse.active) {
       if (this.touchState.lActive && l > 0.15) {
         this.me.ax = mx / l;
         this.me.ay = my / l;
         this.me.ang = Math.atan2(this.me.ay, this.me.ax);
       }
-      this.mouse.x = clamp(this.me.x + this.me.ax * 58, 14, W - 14);
-      this.mouse.y = clamp(this.me.y - 6 - this.me.z + this.me.ay * 58, 14, H - 14);
+      const minAimX = -this.viewOx + 14;
+      const maxAimX = W + this.viewOx - 14;
+      const minAimY = -this.viewOy + 14;
+      const maxAimY = H + this.viewOy - 14;
+      this.mouse.x = clamp(this.me.x + this.me.ax * 58, minAimX, maxAimX);
+      this.mouse.y = clamp(this.me.y - 6 - this.me.z + this.me.ay * 58, minAimY, maxAimY);
     } else if (this.mouse.active) {
       const dy = this.mouse.y - (this.me.y - 6 - this.me.z);
       const dx = this.mouse.x - this.me.x;
@@ -2246,13 +2637,7 @@ export class GameEngine {
 
     this.me.cd = this.me.rt * w.rt;
     this.me.v += this.me.w >= 4 ? -9.5 : -5.5;
-    this.snd(
-      this.me.w === 5 ? 140 : this.me.w === 4 ? 115 : 390,
-      0.09,
-      this.me.w >= 4 ? 'sawtooth' : 'square',
-      0.04,
-      -130
-    );
+    this.sfxShoot(this.me.w);
     // Organic saliva / slime spray droplets directly at the exact frog mouth position
     this.pt(mouthX + dx * 2, mouthY + dy * 2, w.col, 4, 58, 0.2, 2.2, 180, 1, 'droplet', 0.4);
     if (this.me.w >= 4 && this.me.z <= 2) {
@@ -2336,6 +2721,23 @@ export class GameEngine {
     }
     if (b.aoe > 0) {
       this.pt(b.x, b.y, b.col || '#b2ff59', 14, 95, 0.4, 2.8);
+      this.addTrauma(0.45);
+      this.P.push({
+        x: b.x,
+        y: b.y,
+        ox: b.x,
+        oy: b.y,
+        vx: 0,
+        vy: 0,
+        g: 0,
+        l: 0.22,
+        m: 0.22,
+        c: b.col || '#b2ff59',
+        s: (b.aoe || 24) * 1.25,
+        shape: 'ring',
+        glow: 0.55,
+        drag: 1,
+      });
       for (const e of this.wd.en) {
         if (Math.hypot(e.x - b.x, e.y - b.y) < b.aoe + (RAD_STATS[e.t] || 12)) {
           this.hitEnemy(e, b.d * 0.55, 0, 0, b.oid);
@@ -2506,9 +2908,40 @@ export class GameEngine {
   breakProp(pr: DestructibleProp) {
     if (!pr || pr.dead) return;
     pr.dead = true;
-    const col = pr.t === 'pot' ? '#ffab91' : '#8d6e63';
-    this.pt(pr.x, pr.y, col, 16, 95, 0.45, 2.8, 180);
-    this.snd(180 + Math.random() * 70, 0.08, 'square', 0.04, -60);
+    const isBarrel = pr.t === 'barrel';
+    const col = pr.t === 'pot' ? '#ffab91' : isBarrel ? '#6d4c41' : '#8d6e63';
+    this.pt(pr.x, pr.y, col, isBarrel ? 24 : 16, 110, 0.48, 3.0, 180);
+    this.snd(isBarrel ? 95 : 180 + Math.random() * 70, isBarrel ? 0.28 : 0.08, isBarrel ? 'sawtooth' : 'square', 0.05, -80);
+
+    if (isBarrel) {
+      // Explosive Sludge Barrel blast!
+      this.addTrauma(0.58);
+      this.pt(pr.x, pr.y, '#76ff03', 20, 130, 0.52, 3.2, 220, 1, 'droplet', 0.75);
+      this.P.push({
+        x: pr.x,
+        y: pr.y,
+        ox: pr.x,
+        oy: pr.y,
+        vx: 0,
+        vy: 0,
+        g: 0,
+        l: 0.28,
+        m: 0.28,
+        c: '#76ff03',
+        s: 28,
+        shape: 'ring',
+        glow: 0.6,
+        drag: 1,
+      });
+      // Damage nearby enemies in blast radius
+      for (const e of this.wd.en) {
+        if (Math.hypot(e.x - pr.x, e.y - pr.y) < 42) {
+          this.hitEnemy(e, 2.4, (e.x - pr.x) * 3, (e.y - pr.y) * 3, this.me.id);
+        }
+      }
+      this.breakNearbyProps(pr.x, pr.y, 38);
+    }
+
     if (Math.random() < 0.08) this.spawnGoldFlies(pr.x, pr.y, 1);
     else if (Math.random() < 0.015) this.DROPS.push({ id: rnd(), x: pr.x, y: pr.y, t: 'hp', j: 0, v: 8 });
   }
@@ -2741,7 +3174,7 @@ export class GameEngine {
       l: 0.65,
       b: isCrit ? 1 : 0,
     });
-    this.snd(190 + Math.random() * 60, 0.07, 'square', 0.04, -80);
+    this.sfxHit(false, isCrit);
     this.addShake(this.me.w >= 4 ? 5.5 : 1.5);
     if (this.me.w >= 4 || isCrit) this.addHitStop(0.035);
 
@@ -2758,7 +3191,28 @@ export class GameEngine {
           this.wd.en.push(this.createEnemy('n', e.x - 10, e.y), this.createEnemy('n', e.x + 10, e.y));
         }
         if (e.t === 'bmb' || e.chmp) {
-          const cnt = e.t === 'bmb' ? 8 : 6;
+          const isBomb = e.t === 'bmb';
+          const cnt = isBomb ? 8 : 6;
+          if (isBomb) {
+            this.addTrauma(0.72);
+            this.snd(75, 0.42, 'sawtooth', 0.09, -80);
+            this.P.push({
+              x: e.x,
+              y: e.y,
+              ox: e.x,
+              oy: e.y,
+              vx: 0,
+              vy: 0,
+              g: 0,
+              l: 0.35,
+              m: 0.35,
+              c: '#ff1744',
+              s: 36,
+              shape: 'ring',
+              glow: 0.8,
+              drag: 1,
+            });
+          }
           for (let k = 0; k < cnt; k++) {
             const a = (k * 6.283) / cnt;
             this.shootEnemyBullet(e, Math.cos(a), Math.sin(a), 105);
@@ -2777,7 +3231,7 @@ export class GameEngine {
   deathFx(e: Enemy) {
     const bo = e.t.startsWith('B');
     this.emitEnemyDestruction(e);
-    this.addShake(bo ? 16 : e.chmp ? 7.5 : 4.5);
+    this.addTrauma(bo ? 0.95 : e.chmp ? 0.62 : 0.35);
     this.addHitStop(bo ? 0.2 : e.chmp ? 0.07 : 0.04);
     this.snd(bo ? 85 : 210, bo ? 0.6 : 0.2, 'sawtooth', 0.07, -60);
 
@@ -3110,7 +3564,7 @@ export class GameEngine {
     if (cell.shrine && !cell.shrine.used && this.wd.clear) {
       if (Math.hypot(this.me.x - cell.shrine.x, this.me.y - cell.shrine.y) < 32) {
         cell.shrine.used = true;
-        this.activateSwampShrine(cell.shrine.pactId, cell.shrine.x, cell.shrine.y);
+        this.activateSwampShrine(cell.shrine.pactId || 'overload', cell.shrine.x, cell.shrine.y);
         return;
       }
     }
@@ -3973,6 +4427,7 @@ export class GameEngine {
           this.me.inv = 1.25;
           if (this.me.sh > 0) {
             this.me.sh--;
+            this.addTrauma(0.45);
             this.pt(this.me.x, this.me.y, '#40c4ff', 22, 120, 0.5, 3);
             this.snd(700, 0.2, 'triangle', 0.08, -400);
             this.FT.push({ x: this.me.x, y: this.me.y - 24, s: 'BOLHA BLOQUEOU!', c: '#40c4ff', l: 0.9 });
@@ -3981,10 +4436,10 @@ export class GameEngine {
             this.me.hp--;
             this.me.j = 0.55;
             this.fl = 1;
-            this.addShake(9);
+            this.addTrauma(0.85);
             this.addHitStop(0.08);
             this.pt(this.me.x, this.me.y, '#ff1744', 18, 120, 0.5, 3, 200);
-            this.snd(150, 0.3, 'sawtooth', 0.08, -100);
+            this.sfxHit(true);
 
             if (this.me.hp <= 0) {
               if (this.me.ankh > 0) {
@@ -3992,6 +4447,7 @@ export class GameEngine {
                 this.me.hp = Math.min(this.me.mh, 3);
                 this.me.inv = 2.0;
                 this.wd.eb = [];
+                this.addTrauma(0.9);
                 this.pt(this.me.x, this.me.y, '#00e676', 45, 160, 0.9, 3.5);
                 this.FT.push({
                   x: this.me.x,
@@ -4006,6 +4462,7 @@ export class GameEngine {
                 this.me.hp = 0;
                 this.me.dead = true;
                 this.me.revP = 0;
+                this.addTrauma(1.0);
                 this.pt(this.me.x, this.me.y, '#fff', 32, 140, 0.8, 3);
                 this.snd(100, 0.7, 'sawtooth', 0.09, -60);
                 const anyAliveAlly = Object.values(this.netPlayers).some((rp) => !rp.dead);
@@ -4142,18 +4599,22 @@ export class GameEngine {
 
     // Check Multi-Wave Room Progression & Room Clear
     if (!this.wd.clear && !this.wd.en.length) {
-      if (cell && cell.type === 'combat' && cell.wave < cell.maxWaves) {
-        cell.wave++;
+      const curW = cell?.waveCur ?? cell?.wave ?? 1;
+      const maxW = cell?.wavesTotal ?? cell?.maxWaves ?? 1;
+      if (cell && cell.type === 'combat' && curW < maxW) {
+        const nextW = curW + 1;
+        cell.waveCur = nextW;
+        cell.wave = nextW;
         this.FT.push({
           x: 240,
           y: 96,
-          s: `ONDA ${cell.wave}/${cell.maxWaves} EMERGIU DO PÂNTANO!`,
+          s: `ONDA ${nextW}/${maxW} EMERGIU DO PÂNTANO!`,
           c: '#ff9100',
           l: 1.7,
           b: 1,
         });
         this.snd(240, 0.28, 'sawtooth', 0.07, 140);
-        this.addShake(4);
+        this.addTrauma(0.5);
         this.spawnCombatWaveEnemies(2 + this.wd.bIdx);
         return;
       }
@@ -4239,7 +4700,45 @@ export class GameEngine {
       if (this.FT[i].l <= 0) this.FT.splice(i, 1);
     }
 
-    this.shake = Math.max(0, this.shake - dt * 30);
+    // Camera shake: velvety smooth harmonic wave oscillation with spring damping ("macinho")
+    if (this.trauma > 0.005) {
+      this.trauma = Math.max(0, this.trauma - dt * 2.1);
+      this.shakeTime += dt * 28; // Harmonic wave progression
+
+      const mult = this.CFG.shake ?? 1;
+      const intensity = this.trauma * this.trauma;
+      const maxOffset = 6.2 * mult;
+      const maxAngle = 0.0085 * mult;
+
+      // Multi-harmonic continuous smooth Lissajous curves (no harsh white-noise frame jumps)
+      const t = this.shakeTime;
+      const waveX = Math.sin(t * 1.0) * 0.65 + Math.sin(t * 2.37 + 1.1) * 0.35;
+      const waveY = Math.cos(t * 1.16 + 0.4) * 0.65 + Math.sin(t * 2.71 + 2.3) * 0.35;
+      const waveAngle = Math.sin(t * 0.85 + 1.8) * 0.7 + Math.cos(t * 1.9 + 0.5) * 0.3;
+
+      const targetX = waveX * maxOffset * intensity;
+      const targetY = waveY * maxOffset * intensity;
+      const targetAngle = waveAngle * maxAngle * intensity;
+
+      // Silky critically-damped spring interpolation
+      const smoothFactor = 1 - Math.exp(-dt * 26);
+      this.shakeX += (targetX - this.shakeX) * smoothFactor;
+      this.shakeY += (targetY - this.shakeY) * smoothFactor;
+      this.shakeAngle += (targetAngle - this.shakeAngle) * smoothFactor;
+      this.shake = this.trauma * 7.5 * mult;
+    } else {
+      // Smoothly ease back to center at rest
+      const restFactor = 1 - Math.exp(-dt * 28);
+      this.shakeX += (0 - this.shakeX) * restFactor;
+      this.shakeY += (0 - this.shakeY) * restFactor;
+      this.shakeAngle += (0 - this.shakeAngle) * restFactor;
+      if (Math.abs(this.shakeX) < 0.04) this.shakeX = 0;
+      if (Math.abs(this.shakeY) < 0.04) this.shakeY = 0;
+      if (Math.abs(this.shakeAngle) < 0.0004) this.shakeAngle = 0;
+      this.trauma = 0;
+      this.shake = 0;
+    }
+
     this.tr = Math.max(0, this.tr - dt * 1.8);
   }
 
@@ -4259,16 +4758,32 @@ export class GameEngine {
 
     this.drawFullscreenMarginBackdrop(g);
 
-    const sx = (Math.random() - 0.5) * this.shake;
-    const sy = (Math.random() - 0.5) * this.shake;
-    g.setTransform(
-      Z,
-      0,
-      0,
-      Z,
-      Math.round((this.viewOx + sx) * Z),
-      Math.round((this.viewOy + sy) * Z)
-    );
+    const ox = this.viewOx + this.shakeX;
+    const oy = this.viewOy + this.shakeY;
+
+    if (Math.abs(this.shakeAngle) > 0.002) {
+      const cx = (this.viewOx + W / 2) * Z;
+      const cy = (this.viewOy + H / 2) * Z;
+      const cosA = Math.cos(this.shakeAngle);
+      const sinA = Math.sin(this.shakeAngle);
+      g.setTransform(
+        cosA * Z,
+        sinA * Z,
+        -sinA * Z,
+        cosA * Z,
+        Math.round(cx - (cx * cosA - cy * sinA) + (ox - this.viewOx) * Z),
+        Math.round(cy - (cx * sinA + cy * cosA) + (oy - this.viewOy) * Z)
+      );
+    } else {
+      g.setTransform(
+        Z,
+        0,
+        0,
+        Z,
+        Math.round(ox * Z),
+        Math.round(oy * Z)
+      );
+    }
 
     if (this.ST === 'camp') {
       renderCampScene(this);
@@ -4768,13 +5283,21 @@ export class GameEngine {
       if (!rect.width || !rect.height) return;
       const vx = (e.clientX - rect.left) * (this.viewW / rect.width) - this.viewOx;
       const vy = (e.clientY - rect.top) * (this.viewH / rect.height) - this.viewOy;
-      this.mouse.x = clamp(vx, 0, W);
-      this.mouse.y = clamp(vy, 0, H);
+      this.mouse.x = clamp(vx, -this.viewOx + 2, W + this.viewOx - 2);
+      this.mouse.y = clamp(vy, -this.viewOy + 2, H + this.viewOy - 2);
       this.mouse.active = true;
     });
 
     this.canvas.addEventListener('mousedown', (e) => {
       if (this.touchState.lActive || this.touchState.rActive) return;
+      const rect = this.canvas.getBoundingClientRect();
+      if (rect.width && rect.height) {
+        const vx = (e.clientX - rect.left) * (this.viewW / rect.width) - this.viewOx;
+        const vy = (e.clientY - rect.top) * (this.viewH / rect.height) - this.viewOy;
+        this.mouse.x = clamp(vx, -this.viewOx + 2, W + this.viewOx - 2);
+        this.mouse.y = clamp(vy, -this.viewOy + 2, H + this.viewOy - 2);
+        this.mouse.active = true;
+      }
       if (e.button === 0) this.mouse.down = true;
       if (e.button === 2) {
         this.mouse.rdown = true;
