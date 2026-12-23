@@ -45,7 +45,7 @@ export const COSTUME: Record<string, Costume> = {
     { z: 'face', d: ({ P }) => { P.poly([[-3.4, -8.6], [3.4, -8.6], [2, -4.6], [0, -1.6], [-2, -4.6]], (x) => (x > 0.8 ? R.white[2] : W)); } }] },
   // capitão do time: curativo e braçadeira
   '#croak': { w: [
-    { z: 'skin', o: null, d: ({ P, hw }) => { const x = -7.6 * hw; P.line(x - 1.9, -14.4, x + 1.9, -16.2, 0x9a5c40, 2.4); P.line(x - 1.8, -14.6, x + 1.8, -16.3, 0xf2c49c, 1.7); P.px(x - 0.6, -16, 0xfff0dc, 1.3, 1.3); P.px(x - 1.7, -14.9, 0xc88a64, 0.4, 0.4); P.px(x + 1.5, -16.5, 0xc88a64, 0.4, 0.4); } },
+    { z: 'skin', o: null, d: ({ P, hw, back }) => { if (back) return; const x = -7.6 * hw; P.line(x - 1.9, -14.4, x + 1.9, -16.2, 0x9a5c40, 2.4); P.line(x - 1.8, -14.6, x + 1.8, -16.3, 0xf2c49c, 1.7); P.px(x - 0.6, -16, 0xfff0dc, 1.3, 1.3); P.px(x - 1.7, -14.9, 0xc88a64, 0.4, 0.4); P.px(x + 1.5, -16.5, 0xc88a64, 0.4, 0.4); } },
     { z: 'body', o: 0x5a1428, d: ({ P, bw, lift, back }) => { if (!back) P.px(-8.6 * bw, -6.4 - lift, C.yellow, 3.6, 2.4); } }] },
   // vive saindo do banho
   '#glass': { w: [
