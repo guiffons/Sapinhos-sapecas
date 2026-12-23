@@ -22,7 +22,41 @@
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.0"
+  },
+  "build": {
+    "appId": "br.sapinhossapecas.jogo",
+    "productName": "Sapinhos Sapecas",
+    "directories": {
+      "output": "release",
+      "buildResources": "electron/recursos"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "asar": true,
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        "portable",
+        "zip"
+      ],
+      "artifactName": "SapinhosSapecas-${version}-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "dir"
+      ],
+      "category": "Game"
+    }
   }
 }

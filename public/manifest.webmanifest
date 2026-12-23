@@ -1,0 +1,12 @@
+{
+  "name": "Sapinhos Sapecas",
+  "short_name": "Sapinhos",
+  "description": "Roguelite de ação em pixel art sobre sapinhos que quebraram a Lua.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#05070f",
+  "theme_color": "#05070f",
+  "icons": [{ "src": "./icone.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}

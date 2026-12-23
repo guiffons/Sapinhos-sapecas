@@ -1,76 +1,90 @@
 # 🐸 Sapinhos Sapecas
 
-Um **Action Roguelite 2D em Pixel Art** de sapos mutantes tentando sobreviver nas profundezas tóxicas do pântano! É aquele esquema clássico e frenético: entrou no brejo, acumulou mutações genéticas insanas, enfrentou chefões colossais e, se bater as botas, volta para o Acampamento para evoluir no Caldeirão do Velho Xamã.
+**Vocês quebraram, vocês consertam.**
 
-O jogo roda **100% direto no navegador (PC e Mobile)** com estética inspirada em *indie games* de Godot, botões elásticos estilo *Jelly* (geleia) e suporte a **Multiplayer Co-op Online P2P**.
+Toda noite a Lua descia pra tomar banho na Lagoa Lamosa. Aí seis sapinhos resolveram usar ela de bola, e o chute foi parar no Poço Sem Fundo. Agora alguém tem que descer lá e buscar.
 
----
+Um roguelite de ação em pixel art, engraçado, em português, pra jogar sozinho ou em dupla. Roda no navegador (computador e celular) e vira programa de Windows com um comando.
 
-## 🎮 Principais Mecânicas & Novidades
+## O que tem no jogo
 
-- **Língua Tipo Chicote (Mecânica Retrátil & Responsiva):**
-  - Quando em repouso, a língua do sapo fica pequenininha e discreta na ponta da boca.
-  - Ao clicar ou segurar o ataque, ela se estica rapidamente como um **chicote orgânico** com controle direcional fluido, varrendo inimigos, coletando Moscas Douradas/Corações à distância e aplicando empurrão (*knockback*) controlado que nunca joga os inimigos para fora da arena.
-- **Sistema de Runas do Pântano (Modificadores Globais de Run):**
-  - Antes de mergulhar no Poço da Masmorra (pelo Menu Inicial, Acampamento ou Pedra das Runas), o jogador pode equipar até **2 Runas Ancestrais** (*Runa da Voracidade*, *Carapaça Antiga*, *Frenesi Ácido*, *Cobiça Dourada*, *Chicote Elástico* e *Bio-Tempestade*).
-  - Cada runa concede **Bônus Globais poderosos** combinados com uma **Penalidade Tática**, além de orbitar visualmente o sapo durante a exploração.
-- **Mutações Visuais & Tooltips Detalhados na UI:**
-  - Mais de **20 Mutações Genéticas** que alteram o corpo do sapo em tempo real (chifres venenosos, auréola de esporos, glândulas ácidas, terceiro olho hipnótico, presas vampíricas).
-  - **Tooltips Informativos (Mouse, Teclado e Toque Mobile):** Passe o mouse ou toque em qualquer mutação na barra concisa do HUD, Menu ou Bestiário para inspecionar estatísticas exatas de **▲ Bônus**, **▼ Penalidades/Restrições**, **★ Afinidades Genéticas** e **Sinergias**.
-- **5 Sapos Jogáveis com Habilidades Bucais Únicas:**
-  - **Ribbit** (*Cuspe Ácido*), **Bull** (*Arroto de Girinos*), **Peeper** (*Metralha de Bolha*), **Dart** (*Língua-Chicote*) e **Goliath** (*Bomba de Muco*).
-- **Mapas Procedurais & Clima Dinâmico:**
-  - Masmorras geradas proceduralmente com salas multi-ondas, Lojas do Mercador Sapo, Altares de Pacto do Brejo e 5 Chefões únicos.
-- **Multiplayer Co-op P2P Real:**
-  - Conecte-se direto com seus amigos usando códigos de sala via WebRTC/PeerJS para explorar o pântano juntos sem bots.
+- **7 sapos**, cada um com arma, passiva e uma "Sapequice" (o golpe especial). Dois já vêm liberados.
+- **5 andares** gerados na hora, com salas de combate, elite, loja, baú, evento e altar, e um chefe em cada um.
+- **Builds de verdade**: 43 mutações em 7 linhagens. Juntar 2 ou 4 da mesma linhagem dá bônus, e certos pares viram uma das 10 **fusões**. O corpo do sapo muda junto.
+- **Acampamento** entre as partidas: chás do Xamã (melhorias fixas), runas, chapéus, espantalho de treino e a Brejopédia.
+- **História** com abertura, conversas, falas dos chefes e final.
+- **Depois do final**: Fervura (dificuldade extra), Desafio do Dia e conquistas.
+- **Dupla** no mesmo computador ou online por código de sala.
+- **Controles**: teclado e mouse (teclas trocáveis), controle e toque.
 
----
+## Controles
 
-## ✨ Inspirações
+| Ação | Teclado e mouse | Controle | Celular |
+| --- | --- | --- | --- |
+| Andar | `WASD` | analógico esquerdo | lado esquerdo da tela |
+| Mirar e atacar | mouse e clique | analógico direito e `RT` | lado direito da tela |
+| Pular (desvia de tudo) | `Espaço` | `A` | botão azul |
+| Língua (puxa e engole) | `Shift` ou clique direito | `LT` | botão vermelho |
+| Sapequice, com o papo cheio | `Q` | `Y` | botão verde |
+| Interagir | `E` | `X` | botão que aparece |
+| Pausa e build | `Esc` | `Start` | botão no topo |
 
-O projeto nasceu da paixão por *roguelites* de ação rápida e *juiciness* retrô:
-- **Enter the Gungeon & Nuclear Throne:** Combate ágil, esquiva aérea (*Pulo-Z*), *screen shake* calibrado, *hit-stop* e armas/habilidades com personalidade.
-- **The Binding of Isaac:** Mutações que se acumulam visualmente no personagem e criam sinergias malucas a cada *run*.
-- **Forager & Estética Godot Indie:** Interface vibrante em Pixel Art, animações elásticas *squash-and-stretch* (botões *jelly*) e feedback visual imediato.
+Engolir um inimigo fraco enche o papo mais rápido.
 
----
+## Rodar no seu computador
 
-## 🛠️ Como Está Sendo Feito (Arquitetura & Tecnologias)
+Precisa do [Node.js](https://nodejs.org) 22.18 ou mais novo.
 
-Construído com foco em performance de 60 FPS constantes tanto em desktops quanto em celulares:
-- **HTML5 Canvas + Sprites Matriciais Procedurais:** Todos os sprites de sapos, mutações, chefões e partículas são desenhados em matrizes de pixel art renderizadas em *offscreen canvases* com `image-rendering: pixelated`.
-- **TypeScript + React 19 + Tailwind CSS:** Arquitetura modular separando a física pura (`physics.ts`), geração de masmorras (`dungeon.ts`), sinergias (`synergies.ts`), renderizador pixel-art (`renderer.ts`) e motor de jogo (`engine.ts`).
-- **Web Audio API Sintetizada:** Efeitos sonoros retrô gerados proceduralmente sem depender de arquivos externos pesados.
-- **Controles Híbridos Adaptativos (PC & Mobile):** Suporte completo a Teclado + Mouse (com atalhos 100% reconfiguráveis) e **Joysticks Virtuais Multi-Touch** dedicados para telas móveis.
+```bash
+npm install
+```
 
----
+```bash
+npm run dev
+```
 
-## 🎯 Objetivos & Roadmap (Lançamento PC e Mobile)
+Depois abra `http://localhost:3000`.
 
-O grande objetivo do **Sapinhos Sapecas** é evoluir para um lançamento completo multiplataforma:
-1. **Versão PC (Steam / Itch.io / Web):** Empacotamento desktop com suporte a controles (Gamepad API), conquistas integradas e *leaderboards* de desafios diários (*Daily Seed*).
-2. **Versão Mobile (Android & iOS via PWA / Capacitor):** Experiência *touch-first* calibrada com HUD compacto, tooltips acionáveis por toque, vibração háptica e modo retrato/paisagem fluido.
-3. **Expansão do Brejo:** Novos biomas subterrâneos, mais combinações de Runas do Pântano e chefes secretos.
+| Comando | O que faz |
+| --- | --- |
+| `npm run build` | gera a versão web em `dist/` |
+| `npm test` | testes da masmorra, das mutações e do save |
+| `npm run desktop` | abre o jogo como programa de computador |
+| `npm run exe:dir` | gera a pasta do Windows em `release/win-unpacked` |
+| `npm run exe` | gera o `.exe` portátil e um `.zip` em `release/` |
 
----
+## Publicar
 
-## 🚀 Como Rodar no Seu PC
+**Web (itch.io, Netlify, GitHub Pages):** rode `npm run build` e envie o conteúdo de `dist/`. Os caminhos são relativos, então funciona em qualquer pasta.
 
-1. Clone este repositório no seu computador.
-2. Instale as dependências com `npm install`.
-3. Inicie o servidor de desenvolvimento com `npm run dev`.
-4. Acesse `http://localhost:3000` no seu navegador favorito e divirta-se!
+**Steam:** rode `npm run exe:dir` e envie a pasta `release/win-unpacked` como depot, com `Sapinhos Sapecas.exe` como executável de início. Ainda falta fazer, e depende de uma conta no Steamworks:
 
----
+- pagar a taxa do app e montar a página da loja (cápsulas, trailer, classificação etária);
+- ligar as conquistas do jogo às da Steam (por exemplo com `steamworks.js`);
+- configurar o Steam Cloud. O save fica em `%APPDATA%\Sapinhos Sapecas`;
+- assinar o `.exe`, se for distribuir fora da Steam. Sem assinatura, o Windows mostra um aviso.
 
-## 🕹️ Controles
+O modo online usa o servidor público gratuito do PeerJS pra juntar os jogadores. Pra um lançamento pago, vale hospedar um próprio.
 
-- **PC:** `WASD` ou `Setas` para mover | `Mouse` para mirar | `Clique Esquerdo` para usar a Língua-Chicote / Cuspir | `Espaço` ou `Clique Direito` para Pulo-Z | `E` para interagir com Altares, Runas, Baús e Xamã.
-- **Mobile:** Joystick esquerdo para mover | Joystick direito para mirar e atacar | Botões de ação *Jelly* para Pulo-Z e Interação.
+## Como é feito
 
----
+TypeScript e Canvas 2D numa tela de 640x360, sem engine. Sprites, efeitos, músicas e sons são gerados por código; só o logo vem de imagem.
 
-## 👨‍💻 Quem Fez
+```
+src/core    entrada, som, save, matemática
+src/gfx     sprites, cenários, fontes, paleta
+src/data    sapos, mutações, runas, eventos, história
+src/game    mundo, jogador, inimigos, chefes, salas
+src/ui      menus e telas
+src/scenes  título, história, partida
+src/net     dupla online
+electron    programa de computador
+tests       testes automáticos
+tools       robô que joga sozinho, gerador do ícone e das fontes
+referencias imagens antigas do projeto (não entram no jogo)
+```
+
+## Quem fez
 
 Criado por **Guilherme Fonseca da Silva**.
 

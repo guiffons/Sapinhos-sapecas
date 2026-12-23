@@ -3,7 +3,8 @@ import { mk } from './pix.ts';
 import { mix } from './pal.ts';
 
 export const T = 16;
-export const enum Tile { Floor = 0, Wall = 1, Liquid = 2, Spike = 3 }
+export const Tile = { Floor: 0, Wall: 1, Liquid: 2, Spike: 3 } as const;
+export type Tile = (typeof Tile)[keyof typeof Tile];
 const FACE = 24;
 
 export interface Biome {

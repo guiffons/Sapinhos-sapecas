@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>Sapinhos Sapecas</title>
+    <meta name="claude:search" content="Jogo Sapinhos Sapecas: roguelite de ação em pixel art, visto de cima, em português. Escolha um sapo, desça os cinco andares do Poço Sem Fundo, junte mutações e fusões, vença chefes e traga a Lua de volta. Noite no brejo, tons de verde e azul. Teclado e mouse, controle ou toque." />
     <meta name="description" content="Seis sapinhos usaram a Lua de bola e chutaram ela no Poço Sem Fundo. Agora vão buscar. Roguelite de ação em pixel art." />
     <meta property="og:title" content="Sapinhos Sapecas" />
     <meta property="og:description" content="Vocês quebraram, vocês consertam. Roguelite de ação em pixel art." />
@@ -14,6 +15,9 @@
       html, body { margin: 0; height: 100%; background: #05070f; overflow: hidden; overscroll-behavior: none; }
       body { display: grid; place-items: center; }
       #jogo { display: block; cursor: none; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
+      @media (orientation: portrait) and (pointer: coarse) {
+        body::after { content: 'Vira o celular de lado que o sapo agradece'; position: fixed; bottom: 14vh; left: 8vw; right: 8vw; text-align: center; color: #b8f060; font: 600 18px/1.4 system-ui, sans-serif; }
+      }
     </style>
   </head>
   <body>
