@@ -55,7 +55,7 @@ export class Play implements Scene, Ui {
   frame(g: G, dt: number) {
     const w = this.w, top = app.modals[app.modals.length - 1], stop = app.modals.some((m) => !m.live);
     if (input.remote) net.aim(w); if (!stop) w.update(dt); if ((this.sec += dt) > 1) { this.sec = 0; checkCounters(); }
-    drawWorld(g, w); if (!top || top.live) { drawHud(g, w); this.tips(g); if (!top) { drawTouch(g, w); crosshair(g, w); } }
+    if (app.fast && !top) return; drawWorld(g, w); if (!top || top.live) { drawHud(g, w); this.tips(g); if (!top) { drawTouch(g, w); crosshair(g, w); } }
     if (!app.modals.length && app.fade.t < 0 && !w.leaving && (menu.pause || lost)) { lost = false; sfx('back'); app.push(new Pause(w, () => (w.camp ? app.to(title_) : this.quitRun()), () => app.push(new Options(toggleFull)), w.camp || input.coop || w.run.daily ? undefined : () => { store(); app.to(title_); })); } lost = false;
   }
   /** Ensina os controles jogando, sem tela de tutorial. */

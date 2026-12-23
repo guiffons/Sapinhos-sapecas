@@ -39,4 +39,4 @@ function loop(now: number) {
   o.drawImage(view, 0, 0, out.width, out.height);
 }
 app.scene = title_; title_.enter!(); requestAnimationFrame(loop);
-if (import.meta.env.DEV || location.hash === '#teste') Object.assign(globalThis, { __app: app, __S: () => S, __in: input, __menu: menu, __mouse: mouse, __g: g, __robo: (f: typeof robo, m: boolean) => { robo = f; manual = m; }, __step: (dt: number) => { step(dt); o.drawImage(view, 0, 0, out.width, out.height); } });
+if (import.meta.env.DEV || location.hash === '#teste') Object.assign(globalThis, { __app: app, __S: () => S, __in: input, __net: net, __menu: menu, __mouse: mouse, __g: g, __robo: (f: typeof robo, m: boolean) => { robo = f; manual = m; }, __step: (dt: number) => { step(dt); o.drawImage(view, 0, 0, out.width, out.height); } });

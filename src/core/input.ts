@@ -51,7 +51,8 @@ export function pollInput(dt: number) {
   if (k.has(b.up) || k.has('ArrowUp')) kb.my--; if (k.has(b.down) || k.has('ArrowDown')) kb.my++;
   const l0 = hyp(kb.mx, kb.my); if (l0 > 1) { kb.mx /= l0; kb.my /= l0; }
   kb.stick = input.device !== 'kb';
-  kb.h.fire = mouse.down && input.device === 'kb'; kb.h.jump = k.has(b.jump); kb.h.tongue = k.has(b.tongue) || mouse.rdown; kb.h.special = k.has(b.special); kb.h.interact = k.has(b.interact);
+  // `hit` cobre toques mais curtos que um quadro
+  const on = (c: string) => k.has(c) || hit.has(c); kb.h.fire = (mouse.down || mouse.click) && input.device === 'kb'; kb.h.jump = on(b.jump); kb.h.tongue = on(b.tongue) || mouse.rdown || hit.has('Mouse2'); kb.h.special = on(b.special); kb.h.interact = on(b.interact);
   const m = menu; for (const q in m) m[q as keyof Menu] = false;
   let nx = 0, ny = 0;
   pads.forEach((g, i) => {
@@ -72,7 +73,7 @@ export function pollInput(dt: number) {
   const r = input.remote; if (r) { const q = P[1]; q.mx = r.mx; q.my = r.my; q.ax = r.ax; q.ay = r.ay; q.stick = true; for (const a of ACTS) q.h[a] = r.h[a]; }
   P.forEach((p, i) => ACTS.forEach((a) => { p.p[a] = p.h[a] && !prev[i][a]; }));
   // menus: teclado + direcional com repetição
-  if (k.has('ArrowUp') || k.has('KeyW')) ny = -1; if (k.has('ArrowDown') || k.has('KeyS')) ny = 1; if (k.has('ArrowLeft') || k.has('KeyA')) nx = -1; if (k.has('ArrowRight') || k.has('KeyD')) nx = 1;
+  if (on('ArrowUp') || on('KeyW')) ny = -1; if (on('ArrowDown') || on('KeyS')) ny = 1; if (on('ArrowLeft') || on('KeyA')) nx = -1; if (on('ArrowRight') || on('KeyD')) nx = 1; for (const c of ['ArrowUp', 'KeyW', 'ArrowDown', 'KeyS', 'ArrowLeft', 'KeyA', 'ArrowRight', 'KeyD']) if (hit.has(c)) repDir = '';
   const dir = ny < 0 ? 'up' : ny > 0 ? 'down' : nx < 0 ? 'left' : nx > 0 ? 'right' : '';
   if (dir !== repDir) { repDir = dir; rep = 0.32; if (dir) m[dir as 'up'] = true; } else if (dir) { rep -= dt; if (rep <= 0) { rep = 0.1; m[dir as 'up'] = true; } }
   m.ok ||= hit.has('Enter') || hit.has('Space') || hit.has('KeyE'); m.back ||= hit.has('Escape') || hit.has('Backspace'); m.pause ||= hit.has('Escape') || hit.has('KeyP'); m.alt ||= hit.has('KeyR'); m.tabL ||= hit.has('KeyQ'); m.tabR ||= hit.has('KeyF') || hit.has('Tab');

@@ -4,7 +4,7 @@ import { text, type FontName } from '../gfx/text.ts';
 import { S } from '../core/save.ts';
 
 export interface Pt { x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; l: number; m: number; s: number; c: number; k: 0 | 1 | 2 | 3; dr: number }
-interface Flo { x: number; y: number; vy: number; l: number; m: number; s: string; c: number; f: FontName; out: number }
+interface Flo { x: number; y: number; vy: number; l: number; m: number; s: string; c: number; f: FontName; out: number; id?: number; v?: number }
 interface Ring { x: number; y: number; r: number; r1: number; l: number; m: number; c: number; w: number; flat: boolean }
 interface Arc { p: number[]; l: number; c: number }
 interface Slash { x: number; y: number; a: number; r: number; arc: number; l: number; m: number; c: number; dir: number }
@@ -21,7 +21,12 @@ export class Fx {
   ring(x: number, y: number, r: number, c: number, l = 0.35, w = 3, flat = true) { this.rings.push({ x, y, r: r * 0.25, r1: r, l, m: l, c, w, flat }); }
   zap(x0: number, y0: number, x1: number, y1: number, c = 0xfff08c) { const p = [x0, y0], n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / 12)); for (let i = 1; i < n; i++) p.push(x0 + ((x1 - x0) * i) / n + (Math.random() - 0.5) * 12, y0 + ((y1 - y0) * i) / n + (Math.random() - 0.5) * 12); p.push(x1, y1); this.arcs.push({ p, l: 0.16, c }); }
   slash(x: number, y: number, a: number, r: number, arc: number, c: number, dir = 1) { this.slashes.push({ x, y, a, r, arc, l: 0.17, m: 0.17, c, dir }); }
-  num(x: number, y: number, v: number, crit = false, c = 0xffffff) { if (!S.o.numbers || this.flo.length > 60) return; this.flo.push({ x: x + (Math.random() - 0.5) * 12, y: y - 14, vy: -52, l: 0.6, m: 0.6, s: String(Math.max(1, Math.round(v))), c: crit ? 0xffd21c : c, f: crit ? 'big' : 'body', out: 0x1a1020 }); }
+  /** Número de dano. Acertos seguidos no mesmo alvo somam num número só, em vez de empilhar. */
+  num(x: number, y: number, v: number, crit = false, c = 0xffffff, id = 0) {
+    if (!S.o.numbers) return; const o = id ? this.flo.find((q) => q.id === id && q.m - q.l < 0.22) : undefined;
+    if (o) { o.v! += v; o.s = String(Math.max(1, Math.round(o.v!))); o.y = Math.min(o.y, y - 14); if (crit) { o.c = 0xffd21c; o.f = 'big'; o.l = o.m; } return; }
+    if (this.flo.length > 40) return; this.flo.push({ x: x + (Math.random() - 0.5) * 12, y: y - 14, vy: -52, l: 0.7, m: 0.7, s: String(Math.max(1, Math.round(v))), c: crit ? 0xffd21c : c, f: crit ? 'big' : 'body', out: 0x1a1020, id, v });
+  }
   say(x: number, y: number, s: string, c = 0xffffff, f: FontName = 'body', l = 1.1) { this.flo.push({ x, y, vy: -20, l, m: l, s, c, f, out: 0x1a1020 }); }
   shake(v: number) { this.trauma = Math.min(1, this.trauma + v * S.o.shake); }
   kick(a: number, v: number) { this.kx += Math.cos(a) * v * S.o.shake; this.ky += Math.sin(a) * v * S.o.shake; }

@@ -81,7 +81,7 @@ export class Player {
     if (k === 'girino') { const n = 3 + st.multi, b = this.lv('traseiro'); for (let i = 0; i < n; i++) add(this.mkShot('girino', x, y, ang + (i - (n - 1) / 2) * 0.32, 225, D, { r: 3.8 * z, l: 1.35, home: 5.5 + this.lv('olho') * 2 })); if (b && proc) this.attackOne(ang + Math.PI, m * (0.4 + b * 0.3)); }
     if (k === 'onda') each(0.3, (a) => add(this.mkShot('onda', x, y, a, 250, D, { r: 9 * z, l: 0.72 + st.pierce * 0.08, pierce: 99, home: this.lv('olho') * 1.4 })));
     if (k === 'lua') each(0.36, (a) => add(this.mkShot('lua', x, y, a, 300, D, { r: 7 * z, l: 0.95, pierce: 99, home: this.lv('olho') * 1.2 })));
-    if (k === 'chicote') for (let i = 0; i < N; i++) { if (i) setTimeout(() => { if (!this.dead && !w.leaving) this.whip(ang + (i & 1 ? 0.5 : -0.5) * Math.ceil(i / 2), D * 0.7, ox, oy, i & 1 ? -1 : 1, proc); }, i * 70); else { this.whip(ang, D, ox, oy, this.n & 1 ? 1 : -1, proc); if (this.lv('traseiro') && proc) this.whip(ang + Math.PI, D * (0.4 + this.lv('traseiro') * 0.3), ox, oy, 1, false); } }
+    if (k === 'chicote') for (let i = 0; i < N; i++) { if (i) w.after(i * 0.07, () => { if (!this.dead) this.whip(ang + (i & 1 ? 0.5 : -0.5) * Math.ceil(i / 2), D * 0.7, ox, oy, i & 1 ? -1 : 1, proc); }); else { this.whip(ang, D, ox, oy, this.n & 1 ? 1 : -1, proc); if (this.lv('traseiro') && proc) this.whip(ang + Math.PI, D * (0.4 + this.lv('traseiro') * 0.3), ox, oy, 1, false); } }
   }
   attackOne(ang: number, m: number) { const s = this.st.multi; this.st.multi = 0; const t = this.muts.traseiro; this.muts.traseiro = 0; this.attack(ang, m, this.x, this.y, false); this.st.multi = s; this.muts.traseiro = t; }
   bombDist(a: number) { const e = this.w.nearest(this.x + Math.cos(a) * 90, this.y + Math.sin(a) * 90, 110); return e ? clamp(hyp(e.x - this.x, e.y - this.y), 40, 230) : 130; }
@@ -171,7 +171,7 @@ export class Player {
     if (I.h.fire && this.cd <= 0 && !(this.supT > 0 && (this.frog === 0 || this.frog === 3))) {
       this.cd = Math.max(this.cd + 1 / rate, 0.02); this.n++; this.mouth = 0.13; this.sq = 1.4; this.attack(this.aim); if (this.frog !== 1) w.fx.kick(this.aim + Math.PI, this.frog === 2 ? 4 : 1.2);
       for (const a of w.allies) if (a.k === 'clone' && a.p === this) this.attackClone(a.x, a.y);
-      if (this.lv('megafone') && Math.random() < 0.15 + this.lv('megafone') * 0.15) setTimeout(() => { if (!this.dead && !w.leaving) { this.attack(this.aim, 0.8, this.x, this.y, false); w.fx.say(this.x, this.y - 28, 'olha o ovo!', 0xff9ac8, 'tiny', 0.5); } }, 110);
+      if (this.lv('megafone') && Math.random() < 0.15 + this.lv('megafone') * 0.15) w.after(0.11, () => { if (!this.dead) { this.attack(this.aim, 0.8, this.x, this.y, false); w.fx.say(this.x, this.y - 28, 'olha o ovo!', 0xff9ac8, 'tiny', 0.5); } });
       if (this.lv('esporos') && this.n % 5 === 0) for (let i = 0; i <= this.lv('esporos'); i++) w.shots.push(this.mkShot('esporo', this.x, this.y, Math.random() * TAU, 170, 4.5 * st.dmg, { r: 3.5, l: 1.6, home: 6, proc: false, ally: true }));
       if (this.lv('tomada') && this.n % 12 === 0) { const s = new Set<number>(); for (let i = 0; i < 6; i++) { const e = w.nearest(this.x, this.y, 260, s); if (!e) break; s.add(e.id); w.fx.zap(this.x, this.y - 10, e.x, e.y - 8); w.hurt(e, 13 * st.dmg, { p: this, c: 0xfff08c }); } sfx('zap'); }
     }

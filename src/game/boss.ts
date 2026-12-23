@@ -9,7 +9,7 @@ import { bossReward } from './rooms.ts';
 import { unlock } from './progress.ts';
 import type { World } from './world.ts';
 
-const HP = [480, 980, 1750, 2900, 4600], RAD = [27, 20, 20, 28, 36];
+const HP = [620, 1250, 2300, 3900, 7600], RAD = [27, 20, 20, 28, 36];
 export function startBoss(w: World, n: number) {
   const k = 'B' + n, r = w.room, x = r.cx, y = r.cy - 60; S.mobs[k] ??= 0;
   const hp = HP[n] * (w.run.heat >= 1 ? 1.2 : 1) * (w.players.length > 1 ? 1.6 : 1);
@@ -110,6 +110,6 @@ function death(w: World, e: Enemy) {
   for (const o of w.en) if (o !== e) { w.fx.puff(o.x, o.y, 6); o.hp = 0; } w.players.forEach((p) => { p.inv = 99; });
   S.st.kills++; w.run.kills++; S.mobs[b.k] = (S.mobs[b.k] ?? 0) + 1; S.st.best = Math.max(S.st.best, n + 1); let t = 0, c = 0; const sx = e.x, sy = e.y;
   const end = () => { b.dying = 0; e.hp = 0; e.inv = true; w.en = w.en.filter((q) => q !== e); w.bossE = null; for (const p of w.players) { p.inv = 1; if (p.dead) p.revive(3); } w.run.cell.done = true; w.clear = true; intensity(0); if (n < 4) unlock(w, 'boss' + n); if (!w.run.bossHit) unlock(w, 'nohit'); store(); };
-  if (n === 4) { e.a = 2; b.mv = (dt) => { t += dt; e.z = 0; if (t > 1.2 && c === 0) { c = 1; w.dark = 0; music('end'); w.ui.say(ENDING_TALK, () => { e.a = 3; w.players.forEach((p) => (p.frozen = true)); w.fx.burst(e.x, e.y - 40, 50, [0xffe45c, 0xfff8c0], 200, { k: 1, s: 5 }); setTimeout(() => { end(); w.ui.over(true); }, 900); }); } }; return; }
+  if (n === 4) { e.a = 2; b.mv = (dt) => { t += dt; e.z = 0; if (t > 1.2 && c === 0) { c = 1; w.dark = 0; music('end'); w.ui.say(ENDING_TALK, () => { e.a = 3; w.players.forEach((p) => (p.frozen = true)); w.fx.burst(e.x, e.y - 40, 50, [0xffe45c, 0xfff8c0], 200, { k: 1, s: 5 }); w.after(1.4, () => { end(); w.ui.over(true); }); }); } }; return; }
   b.mv = (dt) => { t += dt; e.x = sx + Math.sin(t * 60) * 2.4; e.y = sy; e.z = 0; if (t > c * 0.13) { c++; const x = e.x + (Math.random() - 0.5) * 70, y = e.y - Math.random() * 40; w.fx.ring(x, y, 24, c & 1 ? 0xffd21c : 0xffffff, 0.3, 4); w.fx.burst(x, y, 7, [0xff8a1c, 0xffd21c, 0xffffff], 130); sfx('kill'); w.fx.shake(0.12); } if (t > 1.9) { end(); w.fx.pop(0xffffff, 0.9); w.fx.shake(1); sfx('boom'); w.fx.burst(sx, sy - 20, 70, [0xffd21c, 0xff5a3c, 0xffffff, 0xb8ea5a], 260, { s: 5 }); w.drop('gold', sx, sy, 14 + n * 3); w.drop('larva', sx, sy, 2 + n); w.drop('heart', sx, sy, 2); bossReward(w, sx, sy); music('b' + n); sfx('clear', 0.4); } };
 }

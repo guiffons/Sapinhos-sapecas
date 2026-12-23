@@ -30,15 +30,17 @@ export const xpNeed = (l: number) => 18 + l * 8;
 
 export class World {
   camp: boolean; run!: Run; room!: RoomData; art!: RoomArt; players: Player[] = []; en: Enemy[] = []; shots: Shot[] = []; eb: EShot[] = []; pools: Pool[] = []; items: Item[] = []; allies: Ally[] = []; tele: Tele[] = []; acts: Actor[] = [];
-  fx = new Fx(); t = 0; cx = 0; cy = 0; clear = true; waves = 0; waveT = 0; bossE: Enemy | null = null; dark = 0; ui!: Ui; flow!: Int16Array; flowT = 0; nid = 1; leaving = false; slowmo = 0; spikeT = 0; combo = 0; comboT = 0; near: (Actor | null)[] = [null, null]; dummyHp = 0; dps: { t: number; v: number }[] = []; banner = { a: '', b: '', t: 0 };
+  fx = new Fx(); t = 0; cx = 0; cy = 0; clear = true; waves = 0; waveT = 0; bossE: Enemy | null = null; dark = 0; ui!: Ui; flow!: Int16Array; flowT = 0; nid = 1; leaving = false; slowmo = 0; spikeT = 0; combo = 0; comboT = 0; near: (Actor | null)[] = [null, null]; dummyHp = 0; dps: { t: number; v: number }[] = []; banner = { a: '', b: '', t: 0 }; private later: { t: number; f: () => void }[] = [];
   constructor(camp: boolean) { this.camp = camp; }
 
+  /** Agenda algo em tempo de jogo (respeita pausa e câmera lenta). Some ao trocar de sala. */
+  after(t: number, f: () => void) { this.later.push({ t, f }); }
   // ------------------------------------------------------------ sala
   loadRoom(c: Cell, from?: Dir) {
     c.data ??= makeRoom(c, this.run?.F.n ?? 0); const r = (this.room = c.data);
     if (!c.st.art) c.st.art = paintRoom(r.b, r.g, r.gw, r.gh, r.seed); this.art = c.st.art as RoomArt;
     for (const d of r.doors) { const [dx, dy] = DIRS[d.d]; d.to = this.camp ? null : cellAt(this.run.F, c.x + dx, c.y + dy) ?? null; }
-    this.en = []; this.shots = []; this.eb = []; this.pools = []; this.items = []; this.tele = []; this.acts = (c.st.acts as Actor[]) ?? []; this.fx.clear(); this.bossE = null; this.dark = 0; this.leaving = false; this.flow = new Int16Array(r.gw * r.gh); this.flowT = 0; this.near = [null, null];
+    this.en = []; this.shots = []; this.eb = []; this.pools = []; this.items = []; this.tele = []; this.later = []; this.acts = (c.st.acts as Actor[]) ?? []; this.fx.clear(); this.bossE = null; this.dark = 0; this.leaving = false; this.flow = new Int16Array(r.gw * r.gh); this.flowT = 0; this.near = [null, null];
     this.allies = this.allies.filter((a) => !a.tmp);
     const dr = from && r.doors.find((d) => d.d === from); let x = r.cx, y = r.cy + 10;
     if (dr) { const [dx, dy] = DIRS[dr.d]; x = dr.x - dx * 30; y = dr.y - dy * 30 + (dr.d === 'N' ? 8 : 0); }
@@ -92,7 +94,7 @@ export class World {
   }
   champ(e: Enemy, c: Champ) { e.champ = c; e.mhp *= c === 'casca' ? 3 : 2; e.hp = e.mhp; e.xp *= 3; e.r *= 1.15; if (c === 'veloz') e.sp *= 1.45; }
   spawn(k: string, x: number, y: number, delay = 0.7): Enemy {
-    const d = ENEMY[k], r = this.run, n = r?.n ?? 0, heat = r?.heat ?? 0; let hp = d.hp * (1 + n * 0.62 + n * n * 0.1) * (heat >= 1 ? 1.2 : 1) * (this.players.length > 1 ? 1.45 : 1), sp = d.sp;
+    const d = ENEMY[k], r = this.run, n = r?.n ?? 0, heat = r?.heat ?? 0; let hp = d.hp * (1 + n * 0.62 + n * n * 0.17) * (heat >= 1 ? 1.2 : 1) * (this.players.length > 1 ? 1.45 : 1), sp = d.sp * (1 + n * 0.025);
     for (const u of r?.runes ?? []) { const q = RUNES.find((z) => z.id === u); hp *= 1 + (q?.en?.hp ?? 0); sp *= 1 + (q?.en?.sp ?? 0); } if (r?.pacts.includes('pressa')) sp *= 1.15;
     const e: Enemy = { id: this.nid++, k, x, y, z: d.fly ? 10 : 0, r: d.r, hp, mhp: hp, sp, t: Math.random() * 5, cd: 0.8 + Math.random() * 1.4, st: 0, a: 0, vx: 0, vy: 0, fly: d.fly, ghost: !!d.ghost, xp: d.xp, fl: 0, dir: 1, spawn: delay, champ: '', poi: 0, poiT: 0, poiK: 0, slow: 0, slowV: 1, hyp: 0, stun: 0, dx: 0, dy: 0, sq: 0, inv: false, grab: null, touch: true, mass: d.mass ?? 1, tm: 0 };
     this.en.push(e); S.mobs[k] ??= 0; return e;
@@ -142,7 +144,7 @@ export class World {
     if (e.champ === 'casca') d *= 0.75; if (e.armor) d *= 1 - e.armor;
     e.hp -= d; if (!o.quiet) { e.fl = 0.09; e.sq = 2; } if (o.p) e.last = o.p; if (this.run) this.run.dealt += d;
     if (o.kx || o.ky) { const m = 1 / e.mass; e.vx += (o.kx ?? 0) * m; e.vy += (o.ky ?? 0) * m; }
-    this.fx.num(e.x, e.y - e.z - 8, d, o.crit, o.c); if (!o.quiet) sfx(o.crit ? 'crit' : 'hit');
+    this.fx.num(e.x, e.y - e.z - (e.boss ? 30 : 8), d, o.crit, o.c, e.id); if (!o.quiet) sfx(o.crit ? 'crit' : 'hit');
     if (e.k === 'dummy') { S.st.dummy += d; this.dps.push({ t: this.t, v: d }); e.hp = e.mhp; if (S.st.dummy > 5000) unlock(this, 'dummy'); return; }
     if (e.hp <= 0) this.kill(e, o.p ?? e.last, !!o.crit);
   }
@@ -175,8 +177,8 @@ export class World {
     if (q.tnt) { this.explode(q.x, q.y, 58, 26 * (1 + (this.run?.n ?? 0) * 0.8), p, { players: true }); return; }
     if (this.run) { const u = Math.random(); if (u < 0.34) this.drop('gold', q.x, q.y, 1); else if (u < 0.375 && !this.run.pacts.includes('jejum')) this.drop('heart', q.x, q.y, 1); else if (u < 0.6) this.drop('dna', q.x, q.y, 1); }
   }
-  drop(k: Item['k'], x: number, y: number, n: number) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 30 + Math.random() * 60; this.items.push({ x, y, z: 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7, vz: 90 + Math.random() * 60, k, v: 1, t: 0, pull: false }); } }
-  eshoot(x: number, y: number, a: number, sp: number, o: Partial<EShot> = {}) { if (this.eb.length > 420) return; sp *= (this.run?.heat ?? 0) >= 2 ? 1.15 : 1; this.eb.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 4, l: 5, k: 0, t: 0, turn: 0, acc: 0, wave: 0, z: 9, tx: 0, ty: 0, ...o }); }
+  drop(k: Item['k'], x: number, y: number, n: number) { if (this.wall(x, y)) [x, y] = this.freeNear(x, y); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 30 + Math.random() * 60; this.items.push({ x, y, z: 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7, vz: 90 + Math.random() * 60, k, v: 1, t: 0, pull: false }); } }
+  eshoot(x: number, y: number, a: number, sp: number, o: Partial<EShot> = {}) { if (this.eb.length > 420) return; sp *= ((this.run?.heat ?? 0) >= 2 ? 1.15 : 1) * (1 + (this.run?.n ?? 0) * 0.03); this.eb.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 4, l: 5, k: 0, t: 0, turn: 0, acc: 0, wave: 0, z: 9, tx: 0, ty: 0, ...o }); }
   warn(x: number, y: number, r: number, l: number, fn?: () => void, c: number = C.red, line?: Tele['line']) { this.tele.push({ x, y, r, l, m: l, c, fn, line }); }
   gold(n: number) { const r = this.run; r.gold += n; if (n > 0) r.goldTot += n; if (r.goldTot >= 150) unlock(this, 'rich'); }
 
@@ -193,6 +195,7 @@ export class World {
     if (this.slowmo > 0) { this.slowmo -= dt; dt *= 0.3; }
     this.t += dt; this.banner.t -= dt; this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; if (this.run && !this.leaving) this.run.time += dt;
     this.flowT -= dt; if (this.flowT <= 0) { this.flowT = 0.28; this.buildFlow(); }
+    if (this.later.length) { const L = this.later; this.later = []; for (const q of L) { q.t -= dt; if (q.t <= 0) q.f(); else this.later.push(q); } }
     this.spikeT = (this.t * 0.42) % 1;
     for (const p of this.players) p.update(dt);
     if (this.en.length) { for (const e of [...this.en]) updateEnemy(this, e, dt); this.en = this.en.filter((e) => e.hp > 0); }
@@ -208,6 +211,7 @@ export class World {
     for (const q of this.room.props) q.sh = Math.max(0, q.sh - dt * 6);
     if (!this.camp && this.run) this.flowRoom(dt);
     fx.update(dt); const [tx, ty] = this.camTarget(), k = 1 - Math.exp(-dt * 7); this.cx += (tx - this.cx) * k; this.cy += (ty - this.cy) * k;
+    if (this.players.length > 1) for (const p of this.players) if (!p.dead) { const qx = clamp(p.x, this.cx + 14, this.cx + VW - 14) - p.x, qy = clamp(p.y, this.cy + 30, this.cy + VH - 8) - p.y; if (qx || qy) this.move(p, qx, qy, 6, 1); } // ninguém some da tela
     for (const a of this.acts) a.t += dt;
     // brasas/vaga-lumes do ambiente
     if (Math.random() < dt * 9) { const m = this.room.b.motes; fx.p({ x: this.cx + Math.random() * VW, y: this.cy + Math.random() * VH, z: 0, vx: (Math.random() - 0.5) * 14, vy: -6 - Math.random() * 12, l: 2 + Math.random() * 2, s: 2, c: m[(Math.random() * m.length) | 0], k: 1, dr: 0 }); }
@@ -272,7 +276,8 @@ export class World {
   updItems(dt: number) {
     for (const i of this.items) {
       i.t += dt; i.z += i.vz * dt; i.vz -= 420 * dt; if (i.z < 0) { i.z = 0; i.vz *= -0.45; i.vx *= 0.5; i.vy *= 0.5; } const d = Math.exp(-dt * 2.4); i.vx *= d; i.vy *= d; const nx = i.x + i.vx * dt, ny = i.y + i.vy * dt; if (!this.wall(nx, ny)) { i.x = nx; i.y = ny; } else { i.vx *= -0.5; i.vy *= -0.5; }
-      if (i.t < 0.35) continue; let b: Player | null = null, bd = 1e9; for (const p of this.players) { if (p.dead || (i.k === 'heart' && p.hp >= p.mhp)) continue; const q = hyp(p.x - i.x, p.y - i.y); if (q < bd) { bd = q; b = p; } } if (!b) continue;
+      if (i.t < 0.35) continue; if (this.clear && i.t > 1.2) i.pull = true; // sala limpa: tudo vem até você
+      let b: Player | null = null, bd = 1e9; for (const p of this.players) { if (p.dead || (i.k === 'heart' && p.hp >= p.mhp)) continue; const q = hyp(p.x - i.x, p.y - i.y); if (q < bd) { bd = q; b = p; } } if (!b) continue;
       const rng = (i.k === 'dna' ? 62 : 34) * b.st.magnet; if (bd < rng || (i.pull && i.k !== 'heart')) { const v = 190 + i.t * 60; i.x += ((b.x - i.x) / (bd || 1)) * v * dt; i.y += ((b.y - i.y) / (bd || 1)) * v * dt; i.z = Math.max(i.z, 4); }
       if (bd < 13) { this.take(i, b); i.t = -1; }
     }

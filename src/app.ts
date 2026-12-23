@@ -7,7 +7,7 @@ export interface Modal { frame(g: G, dt: number): boolean | void; /** deixa o mu
 export interface Scene { frame(g: G, dt: number): void; enter?(): void; leave?(): void; k: string }
 /** Estado global da aplicação: cena atual, camadas, avisos e transição. */
 export const app = {
-  scene: null as unknown as Scene, modals: [] as Modal[], world: null as World | null, toasts: [] as { ic: string; a: string; b: string; t: number }[], fade: { t: -1, mid: null as null | (() => void), d: 0.3 }, t: 0, guest: false,
+  scene: null as unknown as Scene, modals: [] as Modal[], world: null as World | null, toasts: [] as { ic: string; a: string; b: string; t: number }[], fade: { t: -1, mid: null as null | (() => void), d: 0.3 }, t: 0, /** só simula, sem desenhar (testes) */ fast: false,
   push(m: Modal) { this.modals.push(m); if (m.muffle) muffle(true); return m; },
   close(m: Modal) { const i = this.modals.indexOf(m); if (i < 0) return; this.modals.splice(i, 1); if (!this.modals.some((q) => q.muffle)) muffle(false); m.onClose?.(); },
   clear() { this.modals = []; muffle(false); },
