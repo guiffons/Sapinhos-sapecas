@@ -2,7 +2,7 @@ import { app } from './app.ts';
 import { sfx, tickMusic, unlockAudio } from './core/audio.ts';
 import { endInput, initInput, input, menu, mouse, pollInput } from './core/input.ts';
 import { S, store } from './core/save.ts';
-import { afterPoll, drawTouch, initTouch, pollTouch } from './core/touch.ts';
+import { afterPoll, drawTouch, initTouch, insets, pollTouch } from './core/touch.ts';
 import { MAXX, RS, V } from './core/view.ts';
 import { onToast } from './game/progress.ts';
 import { net } from './net/coop.ts';
@@ -21,7 +21,7 @@ function fit() {
   V.x = net.role === 'host' || up || S.o.integer ? 0 : Math.max(0, Math.min(MAXX, Math.round((w / h) * H - W) >> 1)); const TW = W + V.x * 2;
   let s = Math.min(w / TW, h / H); if (S.o.integer) s = Math.max(1 / d, Math.floor(s * d) / d); const k = Math.max(RS, Math.min(6, Math.ceil((s * d - 0.01) / RS) * RS));
   if (view.width !== TW * RS) { view.width = TW * RS; g.imageSmoothingEnabled = false; } out.width = TW * k; out.height = H * k; o.imageSmoothingEnabled = false;
-  const y = up ? Math.min(h * 0.16, 90) : Math.round((h - H * s) / 2); Object.assign(out.style, { width: TW * s + 'px', height: H * s + 'px', left: Math.round((w - TW * s) / 2) + 'px', top: y + 'px' });
+  const y = up ? Math.round(Math.max(insets()[0] + 62, (h - 330 - H * s) / 2)) : Math.round((h - H * s) / 2), left = Math.round((w - TW * s) / 2), q = insets(); V.sl = Math.max(0, (q[3] - left) / s); V.sr = Math.max(0, (q[1] - left) / s); Object.assign(out.style, { width: TW * s + 'px', height: H * s + 'px', left: left + 'px', top: y + 'px' });
 }
 addEventListener('resize', fit); fit(); let role = net.role, dev = input.device;
 const toView = (x: number, y: number): [number, number] => { const r = out.getBoundingClientRect(); return [((x - r.left) / r.width) * (W + V.x * 2) - V.x, ((y - r.top) / r.height) * H]; };

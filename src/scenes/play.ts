@@ -15,6 +15,7 @@ import { drawHud } from '../ui/hud.ts';
 import { H, keycap, type G } from '../ui/kit.ts';
 import { Dex, FrogCard, Hats, Options, Pause, Runes, Shaman, WellM } from '../ui/meta.ts';
 import { BossIntro, EventM, Over, PactM, Pick, Say } from '../ui/modals.ts';
+import { edgeL } from '../core/view.ts';
 import { net } from '../net/coop.ts';
 import { Story } from './story.ts';
 import { title_ } from './title.ts';
@@ -58,7 +59,7 @@ export class Play implements Scene, Ui {
     if (!app.modals.length && app.fade.t < 0 && !w.leaving && (menu.pause || lost)) { lost = false; sfx('back'); app.push(new Pause(w, () => (w.camp ? app.to(title_) : this.quitRun()), () => app.push(new Options(toggleFull)), w.camp || input.coop || w.run.daily ? undefined : () => { store(); app.to(title_); })); } lost = false;
   }
   /** Ensina os controles jogando, sem tela de tutorial. */
-  tips(g: G) { const w = this.w; if (input.device === 'touch' || S.st.runs > 2 || (!w.camp && w.run.n > 0)) return; const b = S.o.binds, pad = input.device === 'pad', L: [string, string][] = pad ? [['LS', 'andar'], ['RS', 'mirar'], ['RT', 'cuspir'], ['A', 'pular'], ['LT', 'língua']] : [[[b.up, b.left, b.down, b.right].map((q) => q.replace('Key', '')).join(''), 'andar'], ['CLIQUE', 'cuspir'], [hint('jump'), 'pular'], [hint('tongue'), 'língua']]; let y = H - 12 - L.length * 15; if (w.run && w.bossE) return; L.forEach(([k, s]) => { const kw = Math.max(11, tw(k, 'tiny') + 6); keycap(g, k, 10 + kw / 2, y + 4); text(g, s, 16 + kw, y, { c: C.cream, out: C.ink }); y += 15; }); }
+  tips(g: G) { const w = this.w; if (input.device === 'touch' || S.st.runs > 2 || (!w.camp && w.run.n > 0)) return; const b = S.o.binds, pad = input.device === 'pad', L: [string, string][] = pad ? [['LS', 'andar'], ['RS', 'mirar'], ['RT', 'cuspir'], ['A', 'pular'], ['LT', 'língua']] : [[[b.up, b.left, b.down, b.right].map((q) => q.replace('Key', '')).join(''), 'andar'], ['CLIQUE', 'cuspir'], [hint('jump'), 'pular'], [hint('tongue'), 'língua']]; let y = H - 12 - L.length * 15; if (w.run && w.bossE) return; L.forEach(([k, s]) => { const kw = Math.max(11, tw(k, 'tiny') + 6); const x = edgeL() + 10; keycap(g, k, x + kw / 2, y + 4); text(g, s, x + 6 + kw, y, { c: C.cream, out: C.ink }); y += 15; }); }
 }
 let lost = false; addEventListener('blur', () => { if (app.scene instanceof Play && !app.modals.length && !app.scene.w.camp && !input.coop) lost = true; });
 export const startCamp = () => { const p = new Play(); app.to({ k: 'x', frame() {}, enter() { app.scene = p; p.camp(); p.enter(); } }); };

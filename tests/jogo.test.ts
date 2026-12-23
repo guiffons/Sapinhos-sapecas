@@ -60,7 +60,7 @@ test('exclusivas: cada sapo tem as suas cinco, só ele recebe, e a primeira esco
   });
 });
 
-test('visual: toda mutação muda alguma coisa no sapo', () => { for (const m of ALL_MUTS) { const c = COSTUME[m.id]; assert.ok(c && (c.w?.length || c.top || c.eyes || c.mouth || c.skin), m.id); } });
+test('visual: toda mutação muda alguma coisa no sapo', () => { for (const m of ALL_MUTS) { const c = COSTUME[m.id]; assert.ok(c && (c.w?.length || c.top || c.eyes || c.mouth || c.skin || c.half), m.id); } });
 
 test('save: arquivo antigo, incompleto ou estragado vira um save válido', () => {
   const s = merge(fresh(), { larvae: 7, st: { kills: 'muitos', runs: 3 }, ach: null, o: { music: NaN, binds: { up: 'KeyI' } } });

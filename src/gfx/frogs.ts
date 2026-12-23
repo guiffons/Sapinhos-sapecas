@@ -76,7 +76,7 @@ function build(i: number, p: Pose, s: number, hat: string, parts: Part_[], only?
   /** Desenrola um x da tela pra coordenada da vista de frente (ou de costas). */
   const unroll = (x: number, head: boolean): [number, boolean] => { const R = head ? HR : BR, v = head ? HV : BV, o = (head ? HZ : BZ) * n, a = Math.asin(Math.max(-1, Math.min(1, (x - o) / v))) - th, f = Math.cos(a) > 0; return [R * Math.sin(f ? a : a + Math.PI), f]; };
   /** Pele com o padrão da espécie. Mutação que recolore apaga o desenho natural. */
-  const hide = (head: boolean) => (x: number, y: number) => (recol ? K : (L.pat?.(plain ? x : unroll(x, head)[0], y, head) ?? K));
+  const half = parts.map((k) => COSTUME[k]?.half).find(Boolean), hide = (head: boolean) => (x: number, y: number) => { const X = plain ? x : unroll(x, head)[0]; return half && head && X > 0 ? half : recol ? K : (L.pat?.(X, y, head) ?? K); };
   const pix = (dy = 0, dx = 0) => new Pix(CW, CH, OX + dx, OY + dy, s), edge = (P: Pix, k = ink) => { P.outline(k); if (s > 1.7) P.outline(k); return P; };
   const over = (T: Pix, N: Pix) => { for (let k = 0; k < N.d.length; k++) if (N.d[k] >= 0) T.d[k] = N.d[k]; };
   const B = pix(), D = pix(), H = pix(), out = { back: B, body: D, head: H };
@@ -93,11 +93,11 @@ function build(i: number, p: Pose, s: number, hat: string, parts: Part_[], only?
     return N;
   };
   /** Objetos presos: cada pedaço solto anda inteiro, sem deformar. sel escolhe os que ficam atrás ou na frente. */
-  const move = (A: Pix, z: number, zc: number, sel: 'behind' | 'front' | 'all', skipMid = false, hd = false) => {
+  const move = (A: Pix, z: number, zc: number, sel: 'behind' | 'front' | 'all', skipMid = false, hd = false, top = false) => {
     const N = pix(), { w, h } = N, seen = new Uint8Array(w * h), L2: { px: number[]; dx: number; dy: number; k: number; cx: number; d: number }[] = [];
     for (let i0 = 0; i0 < A.d.length; i0++) { if (A.d[i0] < 0 || seen[i0]) continue; const px = [i0]; seen[i0] = 1; let x0 = w, x1 = 0, ys = 0; for (let j0 = 0; j0 < px.length; j0++) { const k = px[j0], x = k % w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); ys += Math.floor(k / w); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const m = k + a + b * w; if (m >= 0 && m < seen.length && !seen[m] && A.d[m] >= 0 && Math.abs((m % w) - x) < 2) { seen[m] = 1; px.push(m); } } }
-      const cx = ((x0 + x1 + 1) / 2 - OX * s) / s, wd = (x1 - x0) / s, mid = Math.abs(cx) < 4, d = z * c - cx * n - zc * c; if (mid && skipMid) continue; if (sel !== 'all' && (d > 0.3) !== (sel === 'front')) continue;
-      L2.push({ px, cx: cx * s + OX * s, dx: (cx * c + z * n - cx + (!mid && d < 0 ? 1.6 * n : 0) - (hd && !mid && d > 0 && ys / px.length < (ey + 4 + OY + DY) * s ? 7 * n : 0)) * s, dy: mid ? 0 : d * 0.12 * s, k: mid && wd > 11 ? Math.hypot(c, 0.62 * n) : 1, d }); }
+      const cx = ((x0 + x1 + 1) / 2 - OX * s) / s, wd = (x1 - x0) / s, mid = Math.abs(cx) < 4, zz = mid && z === 7 ? 1 : z, d = mid && top ? 1 : z * c - cx * n - zc * c; if (mid && skipMid) continue; if (sel !== 'all' && (d > 0.3) !== (sel === 'front')) continue;
+      L2.push({ px, cx: cx * s + OX * s, dx: (cx * c + zz * n - cx + (!mid && d < 0 ? 1.6 * n : 0) - (hd && !mid && d > 0 && ys / px.length < (ey + 4 + OY + DY) * s ? 7 * n : 0)) * s, dy: mid ? 0 : d * 0.12 * s, k: mid && wd > 11 ? Math.hypot(c, 0.62 * n) : 1, d }); }
     L2.sort((a, b) => a.d - b.d); for (const m of L2) { if (m.k > 0.98) for (const k of m.px) N.raw((k % w) + Math.round(m.dx), Math.floor(k / w) + Math.round(m.dy), A.d[k]); else { const on = new Set(m.px), r = Math.ceil(m.k * 30 * s); for (let u = -r; u <= r; u++) { const sx = Math.floor(m.cx + u / m.k); if (sx < 0 || sx >= w) continue; for (let y = 0; y < h; y++) if (on.has(y * w + sx)) N.raw(Math.round(m.cx + u + m.dx), y + Math.round(m.dy), A.d[y * w + sx]); } } }
     return N;
   };
@@ -107,8 +107,9 @@ function build(i: number, p: Pose, s: number, hat: string, parts: Part_[], only?
   const spec = (A: Pix) => { const N = pix(), { w, h } = N, gap = dir === 1 ? Math.abs(eyes[0].x - eyes[1].x) / 2 : er + 3.4; for (const E of eyes) if (E.see) for (let k = 0; k < A.d.length; k++) { if (A.d[k] < 0) continue; const x = ((k % w) + 0.5 - OX * s) / s; if (x * E.d < ex - gap) continue; const X = (k % w) + Math.round((E.x - E.d * ex) * s); if (dir === 3 && X < (E.x + OX + 0.6) * s) continue; N.raw(X, Math.floor(k / w) + Math.round((E.y - ey) * s), A.d[k]); } void h; return N; };
   type Wear = NonNullable<(typeof COSTUME)[string]['w']>[number];
   const put = (T: Pix, w: Wear, sel: 'behind' | 'front' | 'all', skipMid = false) => {
-    const o = w.o === undefined ? ink : w.o, t = w.m ?? TURN[w.z]; if (plain || t === 'fix') { if (sel === 'front' && !plain) return; return piece(T, w.d, o); }
-    const hd = T === H, N = t === 'cyl' ? (sel === 'behind' ? null : roll(raw(T, w.d, false), w.z === 'face' ? null : raw(T, w.d, true), hd)) : t === 'eye' ? spec(raw(T, w.d, false)) : move(raw(T, w.d, dir > 2), DEEP[w.z], w.z === 'back' || w.z === 'bk' ? -2 : hd ? 3 : 0, sel, skipMid, hd); if (!N) return; if (o !== null) edge(N, o); over(T, N);
+    if (w.front && dir > 2) return; const o = w.o === undefined ? ink : w.o, t = w.m ?? TURN[w.z]; if (plain || t === 'fix') { if (sel === 'front' && !plain) return; return piece(T, w.d, o); }
+    if (w.snout !== undefined && (dir === 2 || (dir === 1 && w.snout < 0))) { if (sel === 'behind') return; const A = raw(T, w.d, false), M = pix(), X = Math.round((HZ + HV - Math.abs(w.snout)) * n * s); for (let k = 0; k < A.d.length; k++) if (A.d[k] >= 0) M.raw((k % A.w) + X, Math.floor(k / A.w), A.d[k]); if (o !== null) edge(M, o); over(T, M); return; }
+    const hd = T === H, mir = (A: Pix) => { if (w.near && dir > 1) { const B = A.d.slice(), m = Math.round(OX * s) * 2 - 1; A.d.fill(-1); for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) { const c = B[y * A.w + x]; if (c >= 0) A.raw(m - x, y, c); } } return A; }, N = t === 'cyl' ? (sel === 'behind' ? null : roll(raw(T, w.d, false), w.z === 'face' || w.front ? null : raw(T, w.d, true), hd)) : t === 'eye' ? spec(mir(raw(T, w.d, false))) : move(mir(raw(T, w.d, dir > 2)), w.dz ?? DEEP[w.z] ?? 0, w.z === 'back' || w.z === 'bk' ? -2 : hd ? 3 : 0, sel, skipMid, hd, w.z === 'head'); if (!N) return; if (o !== null) edge(N, o); over(T, N);
   };
   const own = COSTUME['#' + L.acc]?.w ?? [], wear = (T: Pix, z: string, sel: 'behind' | 'front' | 'all' = 'all', skip = false) => { for (const w of own) if (w.z === z) put(T, w, sel); for (const k of parts) { const W = COSTUME[k]?.w ?? []; for (const w of W) if (w.z === z) { const bk = skip && W.some((u) => u.z === 'bk'); if (!(bk && plain)) put(T, w, sel, bk); } } };
   // ------------------------------------------------------------ atrás de tudo
@@ -162,9 +163,9 @@ function build(i: number, p: Pose, s: number, hat: string, parts: Part_[], only?
     const F = pix(DY), style = [...parts].reverse().map((k) => COSTUME[k]?.eyes).find(Boolean), thin = s > 1.7 ? 1.2 : 1, mad = e === 1 || has('pistola') || has('f_cururu');
     for (const E of eyes) {
       if (!E.see) continue; const r = er, near = E.d < 0, w = E.w, cx = E.x + E.ox * r, cy = E.y;
-      if (p.blink || e === 2) { const a = dir === 3 ? cx - 1 : E.x - r * 0.9, b = dir === 3 ? cx + 1.4 : E.x + r * 0.9; F.ell(E.x, cy, r, r, K[3]); if (e === 2) { F.line(a, cy + 1, (a + b) / 2, cy - 1.2, ink, thin); F.line((a + b) / 2, cy - 1.2, b, cy + 1, ink, thin); } else F.line(a, cy + 0.8, b, cy + 0.8, ink, thin); continue; }
+      if (p.blink || e === 2) { const a = dir === 3 ? cx - 1 : E.x - r * 0.9, b = dir === 3 ? cx + 1.4 : E.x + r * 0.9; F.ell(E.x, cy, r, r, (half && E.d > 0 ? half : K)[3]); if (e === 2) { F.line(a, cy + 1, (a + b) / 2, cy - 1.2, ink, thin); F.line((a + b) / 2, cy - 1.2, b, cy + 1, ink, thin); } else F.line(a, cy + 0.8, b, cy + 0.8, ink, thin); continue; }
       if (e === 3) { F.ell(cx, cy, r * w, r, 0xe8e4d0); F.line(cx - 1.8 * w, cy - 1.8, cx + 1.8 * w, cy + 1.8, ink); F.line(cx + 1.8 * w, cy - 1.8, cx - 1.8 * w, cy + 1.8, ink); continue; }
-      const derp = L.lid === 'doze' ? (near ? [-0.9, 0.6] : [0.9, -0.5]) : [0, 0], px = cx + derp[0], py = cy + derp[1];
+      const LK = half && E.d > 0 ? half : K, derp = L.lid === 'doze' ? (near ? [-0.9, 0.6] : [0.9, -0.5]) : [0, 0], px = cx + derp[0], py = cy + derp[1];
       if (style && dir < 3) { F.ell(cx, cy, (r + 0.5) * w, r + 0.5, 0xfdfff6); style({ ...q, P: F }, cx, cy, r + 0.4, cx + (dir ? 0.8 : 0), cy, E.d); }
       else {
         F.ell(cx, cy, (r + 0.3) * w, r + 0.3, mix(L.iris, C.ink, 0.45)); F.ell(cx, cy, (r - 0.35) * w, r - 0.35, L.iris); if (L.pup !== 'o' && dir < 3) F.ell(cx - 0.4, cy - r * 0.45, r * 0.6 * w, r * 0.34, mix(L.iris, 0xffffff, 0.35));
@@ -173,7 +174,7 @@ function build(i: number, p: Pose, s: number, hat: string, parts: Part_[], only?
       }
       // pálpebra: é ela que dá a cara de cada um
       if ((L.lid || mad) && e !== 4 && !(style && !mad)) { const kd = mad ? 'mad' : L.lid, R0 = r + 0.75, ln = (u: number) => (kd === 'mad' ? cy - 0.9 + (dir > 1 ? u * 0.4 : u * -E.d * 0.42) : kd === 'doze' ? cy - (near ? 0.2 : 1.3) : cy - (near ? 0.5 : 1.5));
-        for (let x = -R0; x <= R0; x += 0.5 / Math.max(1, s * 0.6)) { const t = cy - Math.sqrt(Math.max(0, R0 * R0 - x * x)), b = ln(x); if (dir === 3 && E.x + x < cx - r * w) continue; for (let y = t; y < b; y += 0.5 / Math.max(1, s * 0.6)) F.px(E.x + x - 0.4, y, y < t + 1.6 ? K[4] : K[3], 0.7, 0.7); F.px(E.x + x - 0.4, b - 0.2, ink, 0.8, 1); } }
+        for (let x = -R0; x <= R0; x += 0.5 / Math.max(1, s * 0.6)) { const t = cy - Math.sqrt(Math.max(0, R0 * R0 - x * x)), b = ln(x); if (dir === 3 && E.x + x < cx - r * w) continue; for (let y = t; y < b; y += 0.5 / Math.max(1, s * 0.6)) F.px(E.x + x - 0.4, y, y < t + 1.6 ? LK[4] : LK[3], 0.7, 0.7); F.px(E.x + x - 0.4, b - 0.2, ink, 0.8, 1); } }
     }
     // boca comprida seguindo a mandíbula, desenhada de frente e enrolada no focinho
     const G = pix(DY), my = -11.6, m = p.mouth ?? 0, mw = (i === 2 ? 11 : 9.2) * hw, shape = [...parts].reverse().map((k) => COSTUME[k]?.mouth).find(Boolean), gr = L.grin;

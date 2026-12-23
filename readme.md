@@ -8,9 +8,9 @@ Um roguelite de ação em pixel art, engraçado, em português, pra jogar sozinh
 
 ## O que tem no jogo
 
-- **7 sapos**, cada um com arma, passiva e uma "Sapequice" (o golpe especial). Dois já vêm liberados.
+- **7 sapos**, cada um inspirado numa espécie de verdade (do sapo-de-chifre à perereca-de-vidro), com arma, passiva, "Sapequice" (o golpe especial) e manias próprias quando fica parado. Dois já vêm liberados.
 - **5 andares** gerados na hora, com salas de combate, elite, loja, baú, evento e altar, e um chefe em cada um.
-- **Builds de verdade**: 43 mutações em 7 linhagens. Juntar 2 ou 4 da mesma linhagem dá bônus, e certos pares viram uma das 10 **fusões**. O corpo do sapo muda junto.
+- **Builds de verdade**: 43 mutações em 7 linhagens, mais 5 **exclusivas de cada sapo** (35). Juntar 2 ou 4 da mesma linhagem dá bônus, e certos pares viram uma das 10 **fusões**. Toda mutação aparece no corpo do sapo, nas 8 direções.
 - **Acampamento** entre as partidas: chás do Xamã (melhorias fixas), runas, chapéus, espantalho de treino e a Brejopédia.
 - **História** com abertura, conversas, falas dos chefes e final.
 - **Depois do final**: Fervura (dificuldade extra), Desafio do Dia e conquistas.
@@ -22,11 +22,11 @@ Um roguelite de ação em pixel art, engraçado, em português, pra jogar sozinh
 | Ação | Teclado e mouse | Controle | Celular |
 | --- | --- | --- | --- |
 | Andar | `WASD` | analógico esquerdo | lado esquerdo da tela |
-| Mirar e atacar | mouse e clique | analógico direito e `RT` | lado direito da tela |
-| Pular (desvia de tudo) | `Espaço` | `A` | botão azul |
-| Língua (puxa e engole) | `Shift` ou clique direito | `LT` | botão vermelho |
-| Sapequice, com o papo cheio | `Q` | `Y` | botão verde |
-| Interagir | `E` | `X` | botão que aparece |
+| Mirar e atacar | mouse e clique | analógico direito e `RT` | mira sozinho; arraste o botão grande pra mirar |
+| Pular (desvia de tudo) | `Espaço` | `A` | botão da perna |
+| Língua (puxa e engole) | `Shift` ou clique direito | `LT` | botão da língua |
+| Sapequice, com o papo cheio | `Q` | `Y` | botão do sapo |
+| Interagir | `E` | `X` | o botão grande vira "usar" |
 | Pausa e build | `Esc` | `Start` | botão no topo |
 
 Engolir um inimigo fraco enche o papo mais rápido.
@@ -68,7 +68,7 @@ O modo online usa o servidor público gratuito do PeerJS pra juntar os jogadores
 
 ## Como é feito
 
-TypeScript e Canvas 2D numa tela de 640x360, sem engine. Sprites, efeitos, músicas e sons são gerados por código; só o logo vem de imagem.
+TypeScript e Canvas 2D numa tela de 640x360, sem engine. Tudo é gerado por código: sprites, logo, efeitos, músicas e sons.
 
 ```
 src/core    entrada, som, save, matemática
