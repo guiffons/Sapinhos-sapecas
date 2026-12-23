@@ -51,7 +51,7 @@ export class Player {
     if (!S.muts.includes(id)) S.muts.push(id); if (quiet) return;
     if (m.rar === 4) { if (!S.fusions.includes(id)) S.fusions.push(id); unlock(this.w, 'fusion'); sfx('fusion'); this.w.fx.pop(0xffffff, 0.8); this.w.fx.say(this.x, this.y - 44, 'FUSÃO!', 0xff8a3c, 'big', 1.6); this.w.fx.burst(this.x, this.y, 40, [0xff5a3c, 0xffd21c, 0xffffff], 170, { k: 1, s: 5 }); } else { sfx('level'); this.w.fx.burst(this.x, this.y, 18, [FAMS[m.fam].c, 0xffffff], 120, { k: 1, s: 4 }); }
     for (const f in this.sets) { const a = this.sets[f as Fam]!, b = before[f as Fam] ?? 0; for (const q of [2, 4]) if (a >= q && b < q) { this.w.fx.say(this.x, this.y - 60, `Linhagem ${FAMS[f as Fam].n} ${q}!`, FAMS[f as Fam].c, 'body', 2.2); if (q === 4) unlock(this.w, 'set4'); } }
-    const c = Object.keys(this.muts).length; if (c >= 5) unlock(this.w, 'mut5'); if (c >= 15) unlock(this.w, 'mut15'); this.sq = -5; this.hvy = -160; this.spin = 0.5; this.w.fx.puff(this.x, this.y, 8);
+    const c = Object.keys(this.muts).length; if (c >= 5) unlock(this.w, 'mut5'); if (c >= 15) unlock(this.w, 'mut15'); this.sq = -5; this.hvy = -160; this.w.fx.puff(this.x, this.y, 8);
   }
   get fusionsLeft() { return FUSIONS.filter((f) => !this.lv(f.id)); }
   place(x: number, y: number) { this.x = x; this.y = y; this.vx = this.vy = 0; this.jt = 0; this.z = 0; this.safe = [x, y]; this.tg.on = false; this.trail = []; }
@@ -89,7 +89,7 @@ export class Player {
     if (k === 'girino') { const n = 3 + st.multi + this.lv('m_extra'), b = this.lv('traseiro'); for (let i = 0; i < n; i++) add(this.mkShot('girino', x, y, ang + (i - (n - 1) / 2) * 0.32, 225, D, { r: 3.8 * z, l: 1.35, home: 5.5 + this.lv('olho') * 2 })); if (b && proc) this.attackOne(ang + Math.PI, m * (0.4 + b * 0.3)); }
     if (k === 'onda') { const go = (q: number, hole = false) => each(0.3, (a, i) => add(this.mkShot('onda', x, y, a, hole ? 120 : 250, D * q, { r: 9 * z, l: (0.72 + st.pierce * 0.08) * (hole ? 2 : 1), pierce: 99, home: this.lv('olho') * 1.4, big: hole && i === Math.floor((N - 1) / 2) }))); go(1, proc && this.lv('z_cosmico') > 0 && this.n % 4 === 0); const e = this.lv('z_eco'); if (e && proc) w.after(0.16, () => { if (!this.dead) go(e * 0.35); }); }
     if (k === 'lua') each(0.36, (a) => add(this.mkShot('lua', x, y, a, 300, D, { r: 7 * z, l: 0.95, pierce: 99, home: this.lv('olho') * 1.2 }))); if (k === 'lua' && proc && this.lv('n_gemea')) add(this.mkShot('lua', x, y, ang + Math.PI, 300, D * 0.8, { r: 6 * z, l: 0.95, pierce: 99 }));
-    if (k === 'chicote' && proc) { if (this.lv('d_mil')) this.spin = 0.24; const c = this.lv('d_corte'), n = this.lv('d_shuriken'); if (c) w.after(0.11, () => { if (!this.dead) this.whip(ang, D * c * 0.35, this.x, this.y, this.n & 1 ? -1 : 1, false, 0xe8f4ff); }); if (n && this.n % 3 === 0) for (let i = 0; i <= n; i++) add(this.mkShot('estrela', x, y, ang + (i - n / 2) * 0.2, 400, D * 0.7, { r: 5 * z, l: 0.7, pierce: 3 + st.pierce })); }
+    if (k === 'chicote' && proc) { const c = this.lv('d_corte'), n = this.lv('d_shuriken'); if (c) w.after(0.11, () => { if (!this.dead) this.whip(ang, D * c * 0.35, this.x, this.y, this.n & 1 ? -1 : 1, false, 0xe8f4ff); }); if (n && this.n % 3 === 0) for (let i = 0; i <= n; i++) add(this.mkShot('estrela', x, y, ang + (i - n / 2) * 0.2, 400, D * 0.7, { r: 5 * z, l: 0.7, pierce: 3 + st.pierce })); }
     if (k === 'chicote') for (let i = 0; i < N; i++) { if (i) w.after(i * 0.07, () => { if (!this.dead) this.whip(ang + (i & 1 ? 0.5 : -0.5) * Math.ceil(i / 2), D * 0.7, ox, oy, i & 1 ? -1 : 1, proc); }); else { this.whip(ang, D, ox, oy, this.n & 1 ? 1 : -1, proc); if (this.lv('traseiro') && proc) this.whip(ang + Math.PI, D * (0.4 + this.lv('traseiro') * 0.3), ox, oy, 1, false); } }
   }
   attackOne(ang: number, m: number) { const s = this.st.multi; this.st.multi = 0; const t = this.muts.traseiro; this.muts.traseiro = 0; this.attack(ang, m, this.x, this.y, false); this.st.multi = s; this.muts.traseiro = t; }
@@ -140,7 +140,7 @@ export class Player {
   superGo() {
     const w = this.w, fx = w.fx; this.papo = 0; sfx('super'); fx.shake(0.5); fx.hit(0.12); fx.pop(0xffd21c, 0.4); fx.ring(this.x, this.y, 70, 0xffd21c, 0.45, 6); fx.say(this.x, this.y - 46, this.def.sup.toUpperCase() + '!', 0xffd21c, 'big', 1.5); this.inv = Math.max(this.inv, 0.8); rumble(0.6, 250);
     if (this.lv('bateria')) for (const e of w.en) if (e.spawn <= 0) { fx.zap(this.x, this.y - 10, e.x, e.y - 8); w.hurt(e, 18 * this.lv('bateria') * this.st.dmg, { p: this, c: 0xfff08c }); }
-    const D = this.def.id; this.supT = { croak: 2.2, bubbles: 4, boi: 0.75, dart: 3.5, micelio: 0.3, zoio: 0.3, nene: 6 }[D] ?? 1; this.sup = 0; if (D !== 'boi') this.spin = D === 'croak' ? 2.2 : D === 'dart' ? 3.5 : 0.45;
+    const D = this.def.id; this.supT = { croak: 2.2, bubbles: 4, boi: 0.75, dart: 3.5, micelio: 0.3, zoio: 0.3, nene: 6 }[D] ?? 1; this.sup = 0; if (D === 'croak') this.spin = 2.2; // só a metralhadora, que atira em volta
     if (D === 'bubbles') this.foam = 4; if (D === 'micelio') for (let i = 0; i < 6; i++) w.allies.push({ k: 'tad', x: this.x, y: this.y, l: 10, cd: i * 0.1, p: this, i: 10 + i, t: 0, tmp: true, fl: 0 }); if (D === 'zoio') { fx.ring(this.x, this.y, 260, 0xd878f8, 0.8, 8); for (const e of w.en) { e.hyp = e.boss ? 2 : 5; w.eb = []; } }
   }
   superTick(dt: number) {
@@ -187,7 +187,7 @@ export class Player {
     // pulo
     if (this.jch < st.jumps) { this.jcd -= dt; if (this.jcd <= 0) { this.jch++; this.jcd = 0.95 * st.jumpCd; } }
     if (I.p.jump) this.jb = 0.15; this.jb -= dt; // apertou um tiquinho antes de cair? vale
-    if (this.jb > 0 && this.jch > 0 && this.jt <= 0.05 && !(this.supT > 0 && this.frog === 2)) { this.jch--; if (this.jcd <= 0) this.jcd = 0.95 * st.jumpCd; this.jb = 0; this.jt = JT; this.gored.clear(); this.ghosts = []; const l = hyp(I.mx, I.my); if (l > 0.1) { this.jx = I.mx / l; this.jy = I.my / l; } else { this.jx = this.jy = 0; } sfx('jump'); if (this.frog === 1) this.spin = JT; this.sq = -5.5; this.sqv = -30; this.hvy = 90; w.fx.puff(this.x, this.y, 7); this.steps = 0; }
+    if (this.jb > 0 && this.jch > 0 && this.jt <= 0.05 && !(this.supT > 0 && this.frog === 2)) { this.jch--; if (this.jcd <= 0) this.jcd = 0.95 * st.jumpCd; this.jb = 0; this.jt = JT; this.gored.clear(); this.ghosts = []; const l = hyp(I.mx, I.my); if (l > 0.1) { this.jx = I.mx / l; this.jy = I.my / l; } else { this.jx = this.jy = 0; } sfx('jump'); this.sq = -5.5; this.sqv = -30; this.hvy = 90; w.fx.puff(this.x, this.y, 7); this.steps = 0; }
     if (this.jt > 0) { this.jt -= dt; this.z = Math.sin(clamp(1 - this.jt / JT, 0, 1) * Math.PI) * 25; const G = this.ghosts, gl = G[G.length - 1]; if (!gl || hyp(gl.x - this.x, gl.y - this.y + this.z) > 13) G.push({ x: this.x, y: this.y - this.z, l: 0.22 });
       const ch = this.lv('o_chifrada'); if (ch) for (const e of w.around(this.x, this.y, 15)) if (!this.gored.has(e.id)) { this.gored.add(e.id); const a = Math.atan2(this.vy, this.vx); this.onHit(e, this.dmg() * (0.9 + ch * 0.6), e.x, e.y, a, { proc: false }); e.vx += Math.cos(a) * 260 / e.mass; e.vy += Math.sin(a) * 260 / e.mass; w.fx.burst(e.x, e.y, 10, [0xff7a1c, 0xffd21c], 140, { k: 1, s: 4 }); w.fx.shake(0.2); w.fx.hit(0.04); }
       if (this.lv('refluxo')) { this.steps -= dt; if (this.steps <= 0) { this.steps = 0.07; this.pool(this.x, this.y, 3); } } if (this.jt <= 0) this.land(); } else if (!(this.supT > 0 && this.frog === 2)) this.z = this.fly ? 3 + Math.sin(w.t * 3 + this.idx) * 1.6 : 0;
@@ -232,7 +232,7 @@ export class Player {
     }
     if (this.frog === 2 && this.lv('o_vulcao') && this.ownT > 3 && near(170)) { this.ownT = 0; this.hvy = 120; this.hs = 0.5; sfx('bomba'); for (let i = 0; i < 3; i++) { const s = this.mkShot('bomba', this.x, this.y, Math.random() * TAU, 50 + Math.random() * 60, this.dmg() * 0.5, { r: 4.4 * this.st.size, l: 3, z: 40, vz: 190, bounce: 0, proc: false, split: true, home: 3 }); w.shots.push(s); } }
     const m = this.lv('n_mobile'); if (m) for (let i = 0; i < m; i++) { const a = w.t * 3.4 + (i / m) * TAU, x = this.x + Math.cos(a) * 34, y = this.y + Math.sin(a) * 25; for (const e of w.around(x, y, 9)) if (e.tm < w.t) { e.tm = w.t + 0.3; this.onHit(e, this.dmg() * 0.55, x, y, a + 1.57, { proc: false }); } }
-    if (this.lv('n_birra') && this.n && this.n % 8 === 0 && this.n !== this.birra) { this.birra = this.n; this.spin = 0.4; const e = w.nearest(this.x, this.y, 260); if (e) { const { x, y } = e; w.fx.say(this.x, this.y - 40, 'BUÁÁÁ!', 0x8fe0fa, 'body', 0.8); w.warn(x, y, 40, 0.42, () => { w.explode(x, y, 44 * this.st.size, this.dmg() * 3.2, this, { c: 0xffe45c, proc: true }); w.fx.shake(0.4); }, 0xffe45c); this.meteor = { x, y, t: 0.42 }; } } if (this.meteor && (this.meteor.t -= dt) <= 0) this.meteor = null;
+    if (this.lv('n_birra') && this.n && this.n % 8 === 0 && this.n !== this.birra) { this.birra = this.n; const e = w.nearest(this.x, this.y, 260); if (e) { const { x, y } = e; w.fx.say(this.x, this.y - 40, 'BUÁÁÁ!', 0x8fe0fa, 'body', 0.8); w.warn(x, y, 40, 0.42, () => { w.explode(x, y, 44 * this.st.size, this.dmg() * 3.2, this, { c: 0xffe45c, proc: true }); w.fx.shake(0.4); }, 0xffe45c); this.meteor = { x, y, t: 0.42 }; } } if (this.meteor && (this.meteor.t -= dt) <= 0) this.meteor = null;
   }
   birra = 0; meteor: { x: number; y: number; t: number } | null = null;
   attackClone(x: number, y: number) { const e = this.w.nearest(x, y, 200); this.attack(e ? Math.atan2(e.y - y, e.x - x) : this.aim, 0.45, x, y, false); }
@@ -243,16 +243,17 @@ export class Player {
     const c = this.lv('pulochoque'); if (c) { const R = (52 + c * 8) * (this.lv('f_trovao') ? 1.7 : 1); w.fx.ring(this.x, this.y, R, C.yellow, 0.35, 5); sfx('zap'); for (const e of w.around(this.x, this.y, R)) { w.fx.zap(this.x, this.y, e.x, e.y - 6); w.hurt(e, (10 + c * 10) * this.st.dmg, { p: this, c: 0xfff08c }); } }
   }
   // ---- pra onde o corpo e a cabeça estão virados (0-7) e as manias de parado
-  bo = 0; ho = 0; turnT = 0; spin = 0; idle = 0; act: Act | null = null;
+  bo = 0; ho = 0; seeO = 0; turnT = 0; spin = 0; idle = 0; act: Act | null = null;
   turning(dt: number, mv: boolean) {
-    const a = octOf(this.aim), m = mv && hyp(this.vx, this.vy) > 12 ? octOf(Math.atan2(this.vy, this.vx)) : a, g = octGap(m, a), body = Math.abs(g) <= 1 ? m : Math.abs(g) === 2 ? m + Math.sign(g) : a;
-    this.idle = this.still > 0 && this.mouth <= 0 && !this.tg.on && this.supT <= 0 && this.inv <= 0 && this.jt <= 0 && !this.w.en.some((e) => e.k !== 'dummy') ? this.idle + dt : 0; const c = (this.idle - 3.5) % 7; this.act = this.idle > 3.5 && c < ACT_T ? act(this.frog, c) : null;
+    // só troca de lado quando a mira passa bem da divisa: nada de ficar tremendo entre duas vistas
+    const o8 = ((Math.PI / 2 - this.aim) / (Math.PI / 4) + 16) % 8, d8 = Math.abs(((o8 - this.seeO + 12) % 8) - 4); if (d8 > 0.68) this.seeO = octOf(this.aim); const a = this.seeO, m = mv && hyp(this.vx, this.vy) > 12 ? octOf(Math.atan2(this.vy, this.vx)) : a, g = octGap(m, a), body = Math.abs(g) <= 1 ? m : Math.abs(g) === 2 ? m + Math.sign(g) : a;
+    this.idle = this.still > 0 && this.mouth <= 0 && !this.tg.on && this.supT <= 0 && this.inv <= 0 && this.jt <= 0 && !this.w.en.some((e) => e.k !== 'dummy') ? this.idle + dt : 0; const c = (this.idle - 3.5) % 7; this.act = this.idle > 3.5 && this.ho < 3 && c < ACT_T ? act(this.frog, c) : null;
     // vira passando pelos quadros do meio, a cabeça sempre um tiquinho na frente
     this.turnT -= dt; this.spin -= dt; if (this.spin > 0) { this.bo = this.ho = Math.floor(this.w.t * 26) % 8; return; } if (this.turnT > 0) return; this.turnT = 0.03; const st = (o: number, to: number) => (o + Math.sign(octGap(o, ((to % 8) + 8) % 8)) + 8) % 8; this.ho = st(this.ho, a); const gb = octGap(this.bo, ((body % 8) + 8) % 8); if (gb) this.bo = st(this.bo, body); if (Math.abs(octGap(this.bo, this.ho)) > 1) this.bo = st(this.bo, this.ho);
   }
   pose(): Pose & { b: { dir: number; flip: boolean }; h: { dir: number; flip: boolean } } {
     const air = (this.z > 7 && !this.fly) || this.jt > 0, walks = LOOKS[this.frog].walks, b = face(this.bo), h = face(this.ho), flap = Math.floor(this.w.t * (this.lv('asas') || this.lv('f_dracula') ? 11 : 4)) & 1;
-    if (this.act) { const p = this.act.p, f = { dir: p.dir ?? 0, flip: false }; return { flap, ...p, b: f, h: f }; }
+    if (this.act) { return { flap, ...this.act.p, dir: b.dir, b, h }; }
     return { mouth: this.tg.on || this.mouth > 0 ? 2 : 0, blink: this.blink < 0 ? 1 : 0, dir: b.dir, legs: air ? 1 : this.hop > 0.12 && this.hop < 0.8 ? (walks ? 2 + this.walk : 4) : 0, throat: this.supT <= 0 && this.papo >= 100 && Math.sin(this.w.t * 5) > 0 ? 1 : 0, eyes: this.dead ? 3 : this.inv > 0.9 && this.fl > -0.3 ? 4 : this.papo >= 100 ? 1 : 0, flap, b, h };
   }
 }

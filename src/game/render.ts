@@ -1,7 +1,7 @@
 import { clamp, hyp, TAU } from '../core/math.ts';
 import { S } from '../core/save.ts';
 import { mouse, input, hint } from '../core/input.ts';
-import { ACT_T, act, face, octOf } from '../gfx/acts.ts';
+import { ACT_T, act } from '../gfx/acts.ts';
 import { frog, frogLayers } from '../gfx/frogs.ts';
 import { MAXX, rp, V } from '../core/view.ts';
 import { mob, boss } from '../gfx/mobs.ts';
@@ -78,7 +78,7 @@ function drawTele(g: G, x: number, y: number, q: World['tele'][number]) {
 }
 export function drawActor(g: G, w: World, a: World['acts'][number], x0: number, y0: number) {
   const x = a.x - x0, y = a.y - y0, t = w.t, f = (a.t * 5) | 0, near = w.near.includes(a);
-  if (a.k === 'npc' || a.k === 'frog') { shadow(g, x, y, 11); const i = a.npc!, lock = a.v === 1, bl = (a.t * 0.4 + i * 0.37) % 1 < 0.05; const pl = w.players[0], see = pl && hyp(pl.x - a.x, pl.y - a.y) < 170, cyc = (a.t + i * 2.7) % 11, ac = !lock && !see && i < 7 && cyc < ACT_T ? act(i, cyc) : null, f = ac ? { dir: ac.p.dir ?? 0, flip: false } : face(see ? octOf(Math.atan2(pl.y - a.y, pl.x - a.x)) : [0, 1, 7][Math.floor(a.t * 0.3 + i * 1.7) % 3]), br = Math.sin(a.t * 2.6 + i) * 0.022, so = { sx: 1 - br, sy: 1 + br, flip: f.flip }, s = frog(i, { throat: i < 7 && Math.sin(a.t * 2 + i * 2) > 0.7 ? 2 : 0, blink: bl ? 1 : 0, flap: (a.t * 3) & 1, ...ac?.p, dir: f.dir }); const Y = y + (ac ? ac.hy * 0.5 + ac.by : 0); if (near && !lock) outlineSpr(g, s, x, Y, 0xffffff, f.flip, so); spr(g, s, x, Y, { ...so, tint: lock ? '#141c30' : undefined, tintA: 0.88 }); ac?.fx?.(g, x, y, 1); if (lock) text(g, '?', x, y - 24, { al: 'c', f: 'big', c: C.gray, out: C.ink }); return; }
+  if (a.k === 'npc' || a.k === 'frog') { shadow(g, x, y, 11); const i = a.npc!, lock = a.v === 1, bl = (a.t * 0.4 + i * 0.37) % 1 < 0.05; const cyc = (a.t + i * 2.7) % 11, ac = !lock && i < 7 && cyc < ACT_T ? act(i, cyc) : null, f = { dir: 1, flip: false }, br = Math.sin(a.t * 2.6 + i) * 0.022, so = { sx: 1 - br, sy: 1 + br, flip: f.flip }, s = frog(i, { throat: i < 7 && Math.sin(a.t * 2 + i * 2) > 0.7 ? 2 : 0, blink: bl ? 1 : 0, flap: (a.t * 3) & 1, ...ac?.p, dir: f.dir }); const Y = y + (ac ? ac.hy * 0.5 + ac.by : 0); if (near && !lock) outlineSpr(g, s, x, Y, 0xffffff, f.flip, so); spr(g, s, x, Y, { ...so, tint: lock ? '#141c30' : undefined, tintA: 0.88 }); ac?.fx?.(g, x, y, 1); if (lock) text(g, '?', x, y - 24, { al: 'c', f: 'big', c: C.gray, out: C.ink }); return; }
   if (a.k === 'ware') { const by = Math.sin(a.t * 3 + a.x) * 2; shadow(g, x, y + 8, 8); if (near) pxRing(g, x, y - 4 + by, 16, 1, 0xffffff, 1, 12); spr(g, icon(a.item!), x, y - 6 + by); const ok = w.run.gold >= a.price!; text(g, String(a.price), x + 5, y + 13, { al: 'c', c: ok ? C.yellow : 0xff7a7a, out: C.ink }); spr(g, prop('gold', 0), x - 7, y + 19); return; }
   if (a.k === 'moon') { spr(g, prop('moon'), x, y + Math.sin(t) * 2, { a: 0.75 + Math.sin(t * 1.3) * 0.1 }); return; }
   shadow(g, x, y, a.k === 'well' || a.k === 'hole' ? 0 : 14); const s = prop(a.k, f, a.v); if (near && a.r) outlineSpr(g, s, x, y, 0xffffff); spr(g, s, x, y);

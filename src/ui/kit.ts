@@ -1,6 +1,7 @@
 import { input, menu, mouse } from '../core/input.ts';
 import { V } from '../core/view.ts';
 import { sfx } from '../core/audio.ts';
+import { frame } from '../gfx/brejo.ts';
 import { C, css, rgba } from '../gfx/pal.ts';
 import { lh, text, tw, wrap, type FontName } from '../gfx/text.ts';
 
@@ -12,8 +13,8 @@ export function box(g: G, x: number, y: number, w: number, h: number, c: number,
 export const U = { bg: 0x0f1a20, card: 0x182a2e, line: 0x35504e, soft: 0x9ab4ac, tongue: 0xf4607c, tongueD: 0xb83458 } as const;
 /** Pinta a tela inteira, inclusive as sobras de telas compridas. */
 export const bg = (g: G, c: number, a = 1) => { g.fillStyle = rgba(c, a); g.fillRect(-V.x, 0, W + V.x * 2, H); };
-/** Painel do jogo: chapado, um fio de borda e sombra seca. */
-export function panel(g: G, x: number, y: number, w: number, h: number, o: { c?: number; edge?: number; a?: number } = {}) { const a = g.globalAlpha; g.globalAlpha = a * (o.a ?? 1); box(g, x - 1, y - 1, w + 2, h + 5, C.ink, 4); box(g, x, y, w, h, o.edge ?? U.line, 3); box(g, x + 1, y + 1, w - 2, h - 2, o.c ?? U.bg, 3); g.globalAlpha = a; }
+/** Painel do jogo: moldura de madeira com musgo. Os pequenos ficam só com o fio de borda. */
+export function panel(g: G, x: number, y: number, w: number, h: number, o: { c?: number; edge?: number; a?: number } = {}) { const a = g.globalAlpha; g.globalAlpha = a * (o.a ?? 1); x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h); if (w > 90 && h > 40 && !o.edge) g.drawImage(frame(w - 4, h - 4, o.c ?? U.bg), x - 5, y - 5); else { box(g, x - 1, y - 1, w + 2, h + 5, C.ink, 4); box(g, x, y, w, h, o.edge ?? U.line, 3); box(g, x + 1, y + 1, w - 2, h - 2, o.c ?? U.bg, 3); } g.globalAlpha = a; }
 /** Moldura de quem está selecionado. Desenhar antes do item. */
 export const halo = (g: G, x: number, y: number, w: number, h: number) => { box(g, x - 4, y - 4, w + 8, h + 11, C.ink, 5); box(g, x - 3, y - 3, w + 6, h + 9, C.cream, 5); };
 /** Linguinha grudada na ponta do item escolhido. */
