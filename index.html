@@ -13,11 +13,9 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <style>
       html, body { margin: 0; height: 100%; background: #05070f; overflow: hidden; overscroll-behavior: none; }
-      body { display: grid; place-items: center; }
-      #jogo { display: block; cursor: none; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
-      @media (orientation: portrait) and (pointer: coarse) {
-        body::after { content: 'Vira o celular de lado que o sapo agradece'; position: fixed; bottom: 14vh; left: 8vw; right: 8vw; text-align: center; color: #b8f060; font: 600 18px/1.4 system-ui, sans-serif; }
-      }
+      #jogo { position: absolute; display: block; cursor: none; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
+      #toque { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; }
+      body { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
     </style>
   </head>
   <body>

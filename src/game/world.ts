@@ -1,3 +1,4 @@
+import { V, VH, VW } from '../core/view.ts';
 import { Rng, clamp, hyp, noise } from '../core/math.ts';
 import { S, store } from '../core/save.ts';
 import { sfx, music, intensity } from '../core/audio.ts';
@@ -13,10 +14,10 @@ import { stockRoom } from './rooms.ts';
 import { unlock } from './progress.ts';
 import { RUNES } from '../data/meta.ts';
 
-export const VW = 640, VH = 360;
+export { VW, VH };
 export interface Shot { x: number; y: number; vx: number; vy: number; z: number; vz: number; r: number; dmg: number; l: number; ml: number; k: string; pierce: number; bounce: number; p: Player; hit: Set<number>; proc: boolean; home: number; t: number; c: number; big: boolean; split: boolean; ally: boolean; tx?: number; ty?: number; back?: boolean; grow: number }
 export interface EShot { x: number; y: number; vx: number; vy: number; r: number; l: number; k: number; t: number; turn: number; acc: number; wave: number; z: number; tx: number; ty: number }
-export interface Pool { x: number; y: number; r: number; l: number; m: number; k: 'acid' | 'web' | 'honey' | 'fire'; t: number; dmg: number; p?: Player }
+export interface Pool { x: number; y: number; r: number; l: number; m: number; k: 'acid' | 'web' | 'honey' | 'fire' | 'lava'; t: number; dmg: number; p?: Player }
 export interface Item { x: number; y: number; z: number; vx: number; vy: number; vz: number; k: 'gold' | 'heart' | 'larva' | 'dna'; v: number; t: number; pull: boolean }
 export interface Ally { k: 'tad' | 'mush' | 'clone'; x: number; y: number; l: number; cd: number; p: Player; i: number; t: number; tmp: boolean; fl: number }
 /** Aviso de área: quem estiver dentro quando `l` zerar leva `fn`. */
@@ -186,8 +187,8 @@ export class World {
   offer(p: Player, kind: PickKind, n?: number): string[] { return offerMuts(p, kind, this.run.rng, n); }
 
   camTarget(): [number, number] {
-    const r = this.room, al = this.players.filter((p) => !p.dead), L = al.length ? al : this.players; let x = 0, y = 0; for (const p of L) { x += p.x + (L.length === 1 ? p.look[0] : 0); y += p.y - 8 + (L.length === 1 ? p.look[1] : 0); } x /= L.length; y /= L.length;
-    const W = r.gw * 16, H = r.gh * 16; return [clamp(x - VW / 2, 0, Math.max(0, W - VW)), clamp(y - VH / 2, 0, Math.max(0, H - VH))];
+    const r = this.room, al = this.players.filter((p) => !p.dead), L = al.length ? al : this.players; let x = 0, y = 0; for (const p of L) { x += p.x + (L.length === 1 ? p.look[0] : 0); y += p.y - 8 + (L.length === 1 ? p.look[1] : 0); if (L.length === 1) { x += p.vx * 0.13; y += p.vy * 0.1; } } x /= L.length; y /= L.length;
+    const W = r.gw * 16, H = r.gh * 16; const lo = V.x, hi = W - VW - V.x; return [hi < lo ? (W - VW) / 2 : clamp(x - VW / 2, lo, hi), clamp(y - VH / 2, 0, Math.max(0, H - VH))];
   }
   // ------------------------------------------------------------ quadro
   update(dt: number) {
@@ -203,6 +204,7 @@ export class World {
     for (const q of [...this.pools]) {
       q.l -= dt; q.t -= dt; const tick = q.t <= 0; if (tick) q.t = 0.4;
       if (q.k === 'acid' && tick) for (const e of this.around(q.x, q.y, q.r)) if (!e.fly) { this.hurt(e, q.dmg, { p: q.p, quiet: true, c: 0xc8f060 }); if (q.p) this.poison(e, 0.5, q.p); }
+      if (q.k === 'lava' && tick) for (const e of this.around(q.x, q.y, q.r)) if (!e.fly) this.hurt(e, q.dmg, { p: q.p, quiet: true, c: 0xffb040 });
       if (q.k === 'fire') for (const p of this.players) if (p.grounded && hyp(p.x - q.x, p.y - q.y) < q.r) p.hit();
       if (q.l <= 0 && q.k === 'acid' && q.p?.lv('f_feijoada')) this.explode(q.x, q.y, 34, q.dmg * 4, q.p, { c: C.lime, quiet: true });
     }
@@ -210,11 +212,11 @@ export class World {
     for (const q of [...this.tele]) { q.l -= dt; if (q.l <= 0) q.fn?.(); } this.tele = this.tele.filter((q) => q.l > 0);
     for (const q of this.room.props) q.sh = Math.max(0, q.sh - dt * 6);
     if (!this.camp && this.run) this.flowRoom(dt);
-    fx.update(dt); const [tx, ty] = this.camTarget(), k = 1 - Math.exp(-dt * 7); this.cx += (tx - this.cx) * k; this.cy += (ty - this.cy) * k;
+    fx.update(dt); const [tx, ty] = this.camTarget(), k = 1 - Math.exp(-dt * 5.6); this.cx += (tx - this.cx) * k; this.cy += (ty - this.cy) * k;
     if (this.players.length > 1) for (const p of this.players) if (!p.dead) { const qx = clamp(p.x, this.cx + 14, this.cx + VW - 14) - p.x, qy = clamp(p.y, this.cy + 30, this.cy + VH - 8) - p.y; if (qx || qy) this.move(p, qx, qy, 6, 1); } // ninguém some da tela
     for (const a of this.acts) a.t += dt;
     // brasas/vaga-lumes do ambiente
-    if (Math.random() < dt * 9) { const m = this.room.b.motes; fx.p({ x: this.cx + Math.random() * VW, y: this.cy + Math.random() * VH, z: 0, vx: (Math.random() - 0.5) * 14, vy: -6 - Math.random() * 12, l: 2 + Math.random() * 2, s: 2, c: m[(Math.random() * m.length) | 0], k: 1, dr: 0 }); }
+    if (Math.random() < dt * 9) { const m = this.room.b.motes; fx.p({ x: this.cx - V.x + Math.random() * (VW + V.x * 2), y: this.cy + Math.random() * VH, z: 0, vx: (Math.random() - 0.5) * 14, vy: -6 - Math.random() * 12, l: 2 + Math.random() * 2, s: 2, c: m[(Math.random() * m.length) | 0], k: 1, dr: 0 }); }
   }
   flowRoom(dt: number) {
     const r = this.run, c = r.cell;
@@ -234,8 +236,9 @@ export class World {
       s.l -= dt; s.t += dt; const p = s.p;
       if (s.k === 'bomba') { s.z += s.vz * dt; s.vz -= 520 * dt; }
       else if (s.k === 'bolha') { const d = Math.exp(-dt * 1.7); s.vx *= d; s.vy *= d; s.vy += Math.sin(s.t * 9 + s.x) * 12 * dt; }
-      else if (s.k === 'onda') { s.r += dt * 26; if (this.fx.pts.length < 500 && Math.random() < 0.5) this.fx.p({ x: s.x, y: s.y, z: 10, l: 0.25, s: 3, c: s.c, k: 1 }); }
-      else if (s.k === 'lua') { const q = s.t / s.ml; if (q > 0.42) { s.back = true; const a = Math.atan2(p.y - s.y, p.x - s.x), v = 210 + s.t * 260; s.vx += (Math.cos(a) * v - s.vx) * dt * 7; s.vy += (Math.sin(a) * v - s.vy) * dt * 7; if (q > 0.45 && s.hit.size && !s.big) { s.hit.clear(); s.big = true; } if (hyp(p.x - s.x, p.y - s.y) < 16) { s.l = 0; s.bounce = -9; p.moon = Math.min(5, p.moon + 1); p.moonT = 3; continue; } s.l = Math.max(s.l, 0.1); if (s.t > 4) s.l = 0; } }
+      else if (s.k === 'onda') { s.r += dt * 26 * (1 + p.lv('z_lente') * 0.45); if (p.lv('z_pendulo')) for (const b of this.eb) if (hyp(b.x - s.x, b.y - s.y) < s.r + 5) { b.l = 0; this.fx.burst(b.x, b.y, 3, 0xd878f8, 50); } if (s.big) for (const e of this.around(s.x, s.y, 105)) { const a = Math.atan2(s.y - e.y, s.x - e.x), v = (e.boss ? 60 : 1150) * dt / e.mass; e.vx += Math.cos(a) * v; e.vy += Math.sin(a) * v; } if (this.fx.pts.length < 500 && Math.random() < 0.5) this.fx.p({ x: s.x, y: s.y, z: 10, l: 0.25, s: 3, c: s.c, k: 1 }); }
+      else if (s.k === 'bolhao') { for (const b of this.eb) if (hyp(b.x - s.x, b.y - s.y) < s.r + 6) { b.l = 0; this.fx.burst(b.x, b.y, 4, 0xffc0d8, 60); } if (s.hit.size) s.l = 0; }
+      else if (s.k === 'lua') { const q = s.t / s.ml; if (q > 0.42) { s.back = true; const a = Math.atan2(p.y - s.y, p.x - s.x), v = 210 + s.t * 260; s.vx += (Math.cos(a) * v - s.vx) * dt * 7; s.vy += (Math.sin(a) * v - s.vy) * dt * 7; if (q > 0.45 && s.hit.size && !s.big) { s.hit.clear(); s.big = true; } if (hyp(p.x - s.x, p.y - s.y) < 16) { s.l = 0; s.bounce = -9; p.moon = Math.min(5 + p.lv('n_chupeta') * 2, p.moon + 1); p.hs = 0.3; p.moonT = 3; continue; } s.l = Math.max(s.l, 0.1); if (s.t > 4) s.l = 0; } }
       if (s.home) { const e = this.nearest(s.x, s.y, 150, s.hit); if (e) { const v = hyp(s.vx, s.vy), a = Math.atan2(e.y - s.y, e.x - s.x), k = Math.min(1, dt * s.home); s.vx += (Math.cos(a) * v - s.vx) * k; s.vy += (Math.sin(a) * v - s.vy) * k; const n = v / (hyp(s.vx, s.vy) || 1); s.vx *= n; s.vy *= n; } }
       if (s.grow) { s.r += s.grow * dt; }
       s.x += s.vx * dt; s.y += s.vy * dt;
@@ -243,7 +246,7 @@ export class World {
       if (s.k === 'lua' && Math.random() < dt * 40) this.fx.p({ x: s.x, y: s.y, z: 10, l: 0.35, s: 3, c: 0xffe88c, k: 1 });
       if (s.k === 'bomba') { if (s.z <= 0 || this.around(s.x, s.y, 2).length && s.z < 14) { p.bombLand(s); s.l = 0; } else if (this.hardWall(s.x, s.y)) { s.vx *= -0.4; s.vy *= -0.4; s.x += s.vx * dt * 2; s.y += s.vy * dt * 2; } continue; }
       // cenário
-      const ghosty = s.k === 'onda' || s.k === 'lua';
+      const ghosty = s.k === 'onda' || s.k === 'lua' || (s.big && s.k === 'cuspe' && p.lv('c_raiz') > 0 && s.pierce > 50 && !this.hardWall(s.x, s.y));
       if (this.wall(s.x, s.y)) {
         const tx = Math.floor(s.x / 16) + Math.floor(s.y / 16) * this.room.gw, q = this.room.block[tx] ? this.room.props.find((z) => z.t === tx) : undefined;
         if (q) { q.sh = 1; if (q.hp < 1e8) this.breakProp(q, p); }
@@ -252,7 +255,7 @@ export class World {
           else { s.l = 0; p.shotEnd(s); }
         }
       }
-      if (s.l <= 0 && s.bounce !== -9) { if (s.k === 'bolha' || s.ml - s.t < 0.02) p.shotEnd(s); continue; }
+      if (s.l <= 0 && s.bounce !== -9) { if (s.k === 'bolha' || s.k === 'bolhao' || s.ml - s.t < 0.02) p.shotEnd(s); continue; }
       for (const e of this.en) {
         if (e.spawn > 0 || e.hp <= 0 || s.hit.has(e.id) || hyp(e.x - s.x, (e.y - s.y) * 1.1) > e.r + s.r) continue;
         s.hit.add(e.id); if (e.inv) { s.l = ghosty ? s.l : 0; this.hurt(e, 1); this.fx.burst(s.x, s.y, 3, 0xffffff, 60); break; }
@@ -292,7 +295,7 @@ export class World {
     for (const a of this.allies) {
       a.t += dt; a.cd -= dt; a.fl -= dt; if (a.tmp) a.l -= dt; const p = a.p, pw = p.st.dmg * p.st.minion * (1 + (this.run?.n ?? 0) * 0.16), rt = p.lv('ninhada') ? 0.75 : 1;
       if (a.k === 'tad') { const same = this.allies.filter((q) => q.k === 'tad' && q.p === p).length, an = this.t * 1.7 + (a.i / Math.max(1, same)) * 6.283, tx = p.x + Math.cos(an) * 28, ty = p.y + Math.sin(an) * 18, k = 1 - Math.exp(-dt * 6); a.x += (tx - a.x) * k; a.y += (ty - a.y) * k; if (a.cd <= 0) { const e = this.nearest(a.x, a.y, 165); if (e) { a.cd = 0.95 * rt; a.fl = 0.12; const an2 = Math.atan2(e.y - a.y, e.x - a.x), n = p.lv('f_cardume') ? 2 : 1; for (let i = 0; i < n; i++) this.shots.push(p.mkShot('gota', a.x, a.y, an2 + (i - (n - 1) / 2) * 0.24, 250, 3.4 * pw, { r: 3, l: 0.8, home: p.lv('f_cardume') ? 5 : 0, proc: false, ally: true, c: 0x84ecb4 })); sfx('bolha'); } else a.cd = 0.15; } }
-      else if (a.k === 'mush') { if (a.cd <= 0) { const e = this.nearest(a.x, a.y, 150); if (e) { a.cd = 0.8 * rt; a.fl = 0.12; this.shots.push(p.mkShot('gota', a.x, a.y, Math.atan2(e.y - a.y, e.x - a.x), 230, 4 * pw, { r: 3, l: 0.8, proc: false, ally: true, c: 0xe08cec })); } else a.cd = 0.15; } if (a.l <= 0) { this.fx.puff(a.x, a.y, 6, 0xe08cec); if (p.lv('f_dracula') && Math.random() < 0.35) p.heal(1); } }
+      else if (a.k === 'mush') { if (a.cd <= 0) { const e = this.nearest(a.x, a.y, 150); if (e) { a.cd = 0.8 * rt; a.fl = 0.12; const an3 = Math.atan2(e.y - a.y, e.x - a.x), q = p.lv('m_rainha') ? 1 : 0; for (let i = -q; i <= q; i++) this.shots.push(p.mkShot('gota', a.x, a.y, an3 + i * 0.28, 230, 4 * pw, { r: 3, l: 0.8, proc: false, ally: true, c: q ? 0x7ae4ff : 0xe08cec })); } else a.cd = 0.15; } if (a.l <= 0) { this.fx.puff(a.x, a.y, 6, 0xe08cec); if (p.lv('m_rainha')) this.explode(a.x, a.y, 46, 16 * pw, p, { c: 0x7ae4ff }); if (p.lv('f_dracula') && Math.random() < 0.35) p.heal(1); } }
       else { const h = p.trail[Math.max(0, p.trail.length - 22)]; if (h) { const k = 1 - Math.exp(-dt * 9); a.x += (h[0] - a.x) * k; a.y += (h[1] - a.y) * k; } }
     }
     this.allies = this.allies.filter((a) => !a.tmp || a.l > 0);

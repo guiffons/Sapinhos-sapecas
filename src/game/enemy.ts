@@ -7,7 +7,7 @@ import type { World } from './world.ts';
 export type Champ = '' | 'veloz' | 'casca' | 'bomba' | 'raiva';
 export const CHAMP: Record<Champ, { n: string; c: string }> = { '': { n: '', c: '' }, veloz: { n: 'Apressadinho', c: '#4cd8ff' }, casca: { n: 'Casca-Grossa', c: '#ffd21c' }, bomba: { n: 'Estourado', c: '#ff8a1c' }, raiva: { n: 'Raivoso', c: '#ff4a6a' } };
 export interface BossCtl { k: string; n: string; gen: Generator<number, void, void>; wait: number; mv: ((dt: number) => void) | null; die: () => void; seg?: { x: number; y: number }[]; phase: number; intro: number; dying: number; hide: boolean; alpha: number }
-export interface Enemy { id: number; k: string; x: number; y: number; z: number; r: number; hp: number; mhp: number; sp: number; t: number; cd: number; st: number; a: number; vx: number; vy: number; fly: boolean; ghost: boolean; xp: number; fl: number; dir: number; spawn: number; champ: Champ; poi: number; poiT: number; poiK: number; slow: number; slowV: number; hyp: number; stun: number; dx: number; dy: number; sq: number; inv: boolean; grab: Player | null; touch: boolean; mass: number; last?: Player; armor?: number; boss?: BossCtl; tm: number }
+export interface Enemy { id: number; k: string; x: number; y: number; z: number; r: number; hp: number; mhp: number; sp: number; t: number; cd: number; st: number; a: number; vx: number; vy: number; fly: boolean; ghost: boolean; xp: number; fl: number; dir: number; spawn: number; champ: Champ; poi: number; poiT: number; poiK: number; slow: number; slowV: number; hyp: number; stun: number; dx: number; dy: number; sq: number; inv: boolean; grab: Player | null; touch: boolean; mass: number; last?: Player; armor?: number; boss?: BossCtl; tm: number; /** mola do amassado */ sqv?: number; /** preso numa bolha */ trap?: number }
 interface EDef { hp: number; sp: number; r: number; xp: number; fly: boolean; ghost?: boolean; mass?: number; c: number }
 const d = (hp: number, sp: number, r: number, xp: number, c: number, o: Partial<EDef> = {}): EDef => ({ hp, sp, r, xp, fly: false, c, ...o });
 export const ENEMY: Record<string, EDef> = {
@@ -35,7 +35,7 @@ const E3 = (w: World, e: Enemy, a: number, n: number, sp: number, v: number, o =
 
 export function updateEnemy(w: World, e: Enemy, dt: number) {
   if (e.spawn > 0) { e.spawn -= dt; if (e.spawn <= 0) { w.fx.puff(e.x, e.y, 7, w.room.b.floor[3], 46); e.sq = -3; } return; }
-  e.fl -= dt; e.t += dt; e.sq += (0 - e.sq) * (1 - Math.exp(-dt * 10));
+  e.fl -= dt; e.t += dt; e.sqv = (e.sqv ?? 0) + (-430 * e.sq - 15 * (e.sqv ?? 0)) * Math.min(dt, 0.02); e.sq = clamp(e.sq + e.sqv * Math.min(dt, 0.02), -5, 5); if (e.trap) e.trap = Math.max(0, e.trap - dt);
   if (e.poi > 0) { e.poiT -= dt; e.poiK -= dt; if (e.poiK <= 0) { e.poiK = 0.5; const p = e.last, dm = (1 + e.poi * 0.55) * (p?.st.dmg ?? 1) * (p && p.set('acido') >= 2 ? 1.5 : 1); w.hurt(e, dm, { p, quiet: true, c: 0xb8ea5a }); if (p?.lv('f_pilha') && Math.random() < 0.35) w.chain(e.x, e.y, 2, dm * 1.6, p, new Set([e.id])); w.fx.p({ x: e.x + (Math.random() - 0.5) * 12, y: e.y, z: 12, vz: 24, l: 0.5, s: 3, c: 0xb8ea5a }); if (e.hp <= 0) return; } if (e.poiT <= 0) e.poi = 0; }
   if (e.grab) return; if (e.k === 'dummy') { e.vx = e.vy = 0; return; }
   e.slow -= dt; e.hyp -= dt; e.stun -= dt; const tk = Math.exp(-dt * 7); e.vx *= tk; e.vy *= tk;

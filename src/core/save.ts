@@ -6,13 +6,13 @@ export interface Save {
   st: { kills: number; swallows: number; runs: number; deaths: number; wins: number; best: number; time: number; bestTime: number; dummy: number };
   ach: string[]; achNew: string[]; hat: string; frog: number; frog2: number; talks: string[]; fusions: string[]; muts: string[]; mobs: Record<string, number>;
   runes: string[]; heat: number; heatMax: number; intro: boolean; ending: boolean; daily: Record<string, number>; run: RunSave | null;
-  o: { music: number; sfx: number; shake: number; flash: boolean; numbers: boolean; integer: boolean; touch: 'auto' | 'on' | 'off'; assist: boolean; binds: Binds };
+  o: { music: number; sfx: number; shake: number; flash: boolean; numbers: boolean; integer: boolean; touch: 'auto' | 'on' | 'off'; assist: boolean; /** toque: ataca sozinho, tamanho dos botões, canhoto */ autofire: boolean; btn: number; lefty: boolean; binds: Binds };
 }
 const KEY = 'sapinhos-sapecas.save.v2';
 export const fresh = (): Save => ({
   v: 2, larvae: 0, ups: {}, st: { kills: 0, swallows: 0, runs: 0, deaths: 0, wins: 0, best: 0, time: 0, bestTime: 0, dummy: 0 },
   ach: [], achNew: [], hat: '', frog: 0, frog2: 1, talks: [], fusions: [], muts: [], mobs: {}, runes: [], heat: 0, heatMax: 0, intro: false, ending: false, daily: {}, run: null,
-  o: { music: 0.6, sfx: 0.8, shake: 1, flash: true, numbers: true, integer: false, touch: 'auto', assist: true, binds: { ...DEF_BINDS } },
+  o: { music: 0.6, sfx: 0.8, shake: 1, flash: true, numbers: true, integer: false, touch: 'auto', assist: true, autofire: true, btn: 1, lefty: false, binds: { ...DEF_BINDS } },
 });
 /** Junta o que foi salvo com os padrões: save antigo ou incompleto nunca derruba o jogo. */
 export function merge<T>(def: T, got: unknown): T {

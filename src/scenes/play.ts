@@ -3,7 +3,6 @@ import { intensity, music, sfx } from '../core/audio.ts';
 import { hint, input, menu, mouse } from '../core/input.ts';
 import { Rng } from '../core/math.ts';
 import { S, store } from '../core/save.ts';
-import { drawTouch } from '../core/touch.ts';
 import { BOSS_INFO, SHAMAN_IDLE, type Line } from '../data/story.ts';
 import { fill, makeCamp, nextTalk } from '../game/camp.ts';
 import { checkCounters, unlock } from '../game/progress.ts';
@@ -22,7 +21,7 @@ import { title_ } from './title.ts';
 
 const today = () => new Date().toLocaleDateString('sv');
 export class Play implements Scene, Ui {
-  k = 'play'; w!: World; sec = 0; over_ = false;
+  k = 'play'; wide = true; w!: World; sec = 0; over_ = false;
   enter() { app.world = this.w; }
   leave() { app.world = null; intensity(0); }
   camp() { this.over_ = false; this.w = makeCamp(this, input.coop); app.world = this.w; music('camp'); intensity(0); if (S.st.runs === 0 && nextTalk()?.id === 'a0') setTimeout(() => { if (app.scene === this && this.w.camp && !app.modals.length) this.talk(); }, 900); }
@@ -55,7 +54,7 @@ export class Play implements Scene, Ui {
   frame(g: G, dt: number) {
     const w = this.w, top = app.modals[app.modals.length - 1], stop = app.modals.some((m) => !m.live);
     if (input.remote) net.aim(w); if (!stop) w.update(dt); if ((this.sec += dt) > 1) { this.sec = 0; checkCounters(); }
-    if (app.fast && !top) return; drawWorld(g, w); if (!top || top.live) { drawHud(g, w); this.tips(g); if (!top) { drawTouch(g, w); crosshair(g, w); } }
+    if (app.fast && !top) return; drawWorld(g, w); if (!top || top.live) { drawHud(g, w); this.tips(g); if (!top) crosshair(g, w); }
     if (!app.modals.length && app.fade.t < 0 && !w.leaving && (menu.pause || lost)) { lost = false; sfx('back'); app.push(new Pause(w, () => (w.camp ? app.to(title_) : this.quitRun()), () => app.push(new Options(toggleFull)), w.camp || input.coop || w.run.daily ? undefined : () => { store(); app.to(title_); })); } lost = false;
   }
   /** Ensina os controles jogando, sem tela de tutorial. */

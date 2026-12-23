@@ -16,7 +16,7 @@ const pages: Record<string, () => void | Promise<void>> = {
     LOOKS.forEach((_, i) => spr(g, frog(i, { back: true, sq: 1 }), 24 + i * 41, 98));
     [{ sq: 2 }, { sq: -2, legs: 1 }, { mouth: 2 }, { mouth: 1 }, { throat: 2 }, { eyes: 1 }, { eyes: 2 }, { eyes: 3 }, { eyes: 4 }, { blink: 1 }].forEach((p, i) => spr(g, frog(0, p), 24 + i * 41, 146));
     HAT_IDS.forEach((h, i) => spr(g, frog(0, {}, { hat: h }), 24 + i * 41, 198));
-    (['horn', 'wings', 'eye3', 'fangs', 'spikes', 'shroom', 'drip', 'zap', 'crown', 'shell'] as const).forEach((h, i) => spr(g, frog(0, {}, { parts: [h] }), 24 + i * 41, 246));
+    (['f_cururu', 'asas', 'olho', 'dente', 'f_lesma', 'esporos', 'baba', 'pulochoque', 'coroa', 'casca'] as const).forEach((h, i) => spr(g, frog(0, {}, { parts: [h] }), 24 + i * 41, 246));
     text(g, 'Olá! Ação, coração, ÊXITO às 3h: *R$ 5,00* (50%) "é" jpqgy ♥★▲ Íí Üü', 6, 262, { hi: 0xffd21c });
     text(g, 'SAPINHOS à solta! Ação 123', 6, 280, { f: 'big', out: 0x1a1020 }); text(g, 'pequenininho: ação é tudo +1', 230, 284, { f: 'tiny' });
   },

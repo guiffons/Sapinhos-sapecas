@@ -4,7 +4,7 @@ import { hyp } from './math.ts';
 export type Act = 'fire' | 'jump' | 'tongue' | 'special' | 'interact';
 const ACTS: Act[] = ['fire', 'jump', 'tongue', 'special', 'interact'];
 /** Entrada de um jogador, já traduzida: vale pra teclado, controle, toque ou amigo online. */
-export interface PadState { mx: number; my: number; ax: number; ay: number; /** mira por direção (controle) em vez de cursor */ stick: boolean; h: Record<Act, boolean>; p: Record<Act, boolean> }
+export interface PadState { mx: number; my: number; ax: number; ay: number; /** mira por direção (controle) em vez de cursor */ stick: boolean; /** toque: o jogo mira sozinho */ auto?: boolean; autofire?: boolean; h: Record<Act, boolean>; p: Record<Act, boolean> }
 const blank = (): PadState => ({ mx: 0, my: 0, ax: 1, ay: 0, stick: true, h: { fire: false, jump: false, tongue: false, special: false, interact: false }, p: { fire: false, jump: false, tongue: false, special: false, interact: false } });
 
 export const mouse = { x: 320, y: 180, down: false, rdown: false, click: false, moved: 0, wheel: 0 };
@@ -17,7 +17,7 @@ let padPrev: Record<number, boolean[]> = {}, rep = 0, repDir = '';
 export const input = {
   device: 'kb' as Device, players: [blank(), blank()], coop: false, padCount: 0,
   /** entrada do amigo online, se houver */ remote: null as null | { mx: number; my: number; ax: number; ay: number; h: Record<Act, boolean> },
-  capture: null as null | ((code: string) => void), touch: null as null | { mx: number; my: number; ax: number; ay: number; fire: boolean; h: Partial<Record<Act, boolean>> },
+  capture: null as null | ((code: string) => void), touch: null as null | { mx: number; my: number; ax: number; ay: number; fire: boolean; /** sem mira manual: o jogo escolhe o alvo */ auto: boolean; h: Partial<Record<Act, boolean>> },
 };
 export const down = (code: string) => keys.has(code);
 export const pressed = (code: string) => hit.has(code);
@@ -35,7 +35,7 @@ export function initInput(el: HTMLElement, toView: (x: number, y: number) => [nu
   const clear = () => { keys.clear(); mouse.down = mouse.rdown = false; };
   addEventListener('blur', clear); document.addEventListener('visibilitychange', clear);
   addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; [mouse.x, mouse.y] = toView(e.clientX, e.clientY); mouse.moved = 1; if (hyp(e.movementX, e.movementY) > 1) input.device = 'kb'; });
-  el.addEventListener('pointerdown', (e) => { [mouse.x, mouse.y] = toView(e.clientX, e.clientY); mouse.moved = 1; if (e.pointerType === 'touch') { input.device = 'touch'; mouse.click = true; return; } input.device = 'kb'; if (e.button === 0) { mouse.down = true; mouse.click = true; } if (e.button === 2) { mouse.rdown = true; hit.add('Mouse2'); } });
+  addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch' && e.target !== el) return; [mouse.x, mouse.y] = toView(e.clientX, e.clientY); mouse.moved = 1; if (e.pointerType === 'touch') { input.device = 'touch'; mouse.click = true; return; } input.device = 'kb'; if (e.button === 0) { mouse.down = true; mouse.click = true; } if (e.button === 2) { mouse.rdown = true; hit.add('Mouse2'); } });
   addEventListener('pointerup', (e) => { if (e.button === 0) mouse.down = false; if (e.button === 2) mouse.rdown = false; });
   addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('wheel', (e) => { mouse.wheel += Math.sign(e.deltaY); }, { passive: true });
@@ -69,7 +69,7 @@ export function pollInput(dt: number) {
     if (lx > 0.5 || bt[15]) nx = 1; if (lx < -0.5 || bt[14]) nx = -1; if (ly > 0.5 || bt[13]) ny = 1; if (ly < -0.5 || bt[12]) ny = -1;
     m.ok ||= just(0); m.back ||= just(1); m.pause ||= just(9); m.alt ||= just(3) || just(2); m.tabL ||= just(4); m.tabR ||= just(5); m.any ||= bt.some((x, n) => x && !pv[n]);
   });
-  const t = input.touch; if (t && input.device === 'touch') { kb.mx = t.mx; kb.my = t.my; kb.stick = true; if (t.ax || t.ay) { kb.ax = t.ax; kb.ay = t.ay; } else if (t.mx || t.my) { const l = hyp(t.mx, t.my) || 1; kb.ax = t.mx / l; kb.ay = t.my / l; } kb.h.fire ||= t.fire; for (const a of ACTS) if (t.h[a]) kb.h[a] = true; }
+  kb.auto = kb.autofire = false; const t = input.touch; if (t && input.device === 'touch') { kb.auto = t.auto; kb.autofire = t.auto && S.o.autofire; kb.mx = t.mx; kb.my = t.my; kb.stick = true; if (t.ax || t.ay) { kb.ax = t.ax; kb.ay = t.ay; } else if (t.mx || t.my) { const l = hyp(t.mx, t.my) || 1; kb.ax = t.mx / l; kb.ay = t.my / l; } kb.h.fire ||= t.fire; for (const a of ACTS) if (t.h[a]) kb.h[a] = true; }
   const r = input.remote; if (r) { const q = P[1]; q.mx = r.mx; q.my = r.my; q.ax = r.ax; q.ay = r.ay; q.stick = true; for (const a of ACTS) q.h[a] = r.h[a]; }
   P.forEach((p, i) => ACTS.forEach((a) => { p.p[a] = p.h[a] && !prev[i][a]; }));
   // menus: teclado + direcional com repetição

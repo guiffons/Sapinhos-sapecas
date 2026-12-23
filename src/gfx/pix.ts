@@ -1,3 +1,4 @@
+import { rp } from '../core/view.ts';
 import type { Ramp } from './pal.ts';
 
 /** Cria um canvas pequeno sem suavização. */
@@ -63,14 +64,15 @@ export class Pix {
         const nx = (x + 0.5 - p[0]) / p[2], ny = (y + 0.5 - p[1]) / p[3], r = nx * nx + ny * ny;
         if (r > 1) continue;
         const nz = Math.sqrt(1 - r), z = p[5] + p[4] * nz;
-        if (z > best) { best = z; L = -nx * 0.42 - ny * 0.68 + nz * 0.6; }
+        if (z > best) { best = z; L = -nx * 0.2 - ny * 0.78 + nz * 0.42; }
       }
       if (best < -1e8) continue;
       if (o.only && this.at(x, y) < 0) continue;
       const rmp = typeof ramp === 'function' ? ramp((x - ox) / s, (y - oy) / s) : ramp;
-      let v = (L * 0.5 + 0.46 + bias) * rmp.length;
-      if (dith) v += (BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.5) * dith;
-      this.d[y * this.w + x] = rmp[Math.max(0, Math.min(rmp.length - 1, Math.floor(v)))];
+      // cor chapada de desenho: base larga, sombra embaixo e um brilho pequeno em cima
+      const v = L + bias * 1.6 + (dith ? (BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.5) * dith * 0.3 : 0), n = rmp.length;
+      const k = v < -0.42 ? 1 : v < 0.06 ? 2 : v < 0.8 ? 3 : 4;
+      this.d[y * this.w + x] = rmp[n >= 6 ? k : Math.max(0, Math.min(n - 1, Math.floor(((k - 1) / 3) * (n - 1) + 0.5)))];
     }
     return this;
   }
@@ -159,16 +161,16 @@ export function tinted(c: HTMLCanvasElement, color: string, a = 1): HTMLCanvasEl
 }
 
 export interface DrawOpt { flip?: boolean; sx?: number; sy?: number; rot?: number; a?: number; tint?: string; tintA?: number; add?: boolean }
-/** Desenha um sprite pela origem (pés), com posição sempre em pixel inteiro. */
+/** Desenha um sprite pela origem (pés), com posição sempre num pixel real da tela. */
 export function spr(g: CanvasRenderingContext2D, s: Sprite, x: number, y: number, o: DrawOpt = {}) {
   const img = o.tint ? tinted(s.c, o.tint, o.tintA ?? 1) : s.c;
-  x = Math.round(x); y = Math.round(y);
+  x = rp(x); y = rp(y);
   const a0 = g.globalAlpha; if (o.a !== undefined) g.globalAlpha = a0 * o.a;
   if (o.add) g.globalCompositeOperation = 'lighter';
   const sx = o.sx ?? 1, sy = o.sy ?? 1;
   if (!o.rot && !o.flip && sx === 1 && sy === 1) g.drawImage(img, x - s.ox, y - s.oy);
   else if (!o.rot) {
-    const w = Math.round(s.c.width * sx), h = Math.round(s.c.height * sy), ox = Math.round(s.ox * sx), oy = Math.round(s.oy * sy);
+    const w = rp(s.c.width * sx), h = rp(s.c.height * sy), ox = rp(s.ox * sx), oy = rp(s.oy * sy);
     if (o.flip) { g.save(); g.translate(x, y); g.scale(-1, 1); g.drawImage(img, -ox, -oy, w, h); g.restore(); }
     else g.drawImage(img, x - ox, y - oy, w, h);
   } else {

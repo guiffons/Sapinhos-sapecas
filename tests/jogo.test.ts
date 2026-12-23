@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { Rng } from '../src/core/math.ts';
 import { fresh, merge } from '../src/core/save.ts';
 import { ACHS, EVENTS, HAT_NAMES, PACTS, RUNES, UPS } from '../src/data/meta.ts';
-import { ALL_MUTS, BASE, FUSIONS, MUT, MUTS } from '../src/data/mutations.ts';
+import { FROGS } from '../src/data/frogs.ts';
+import { ALL_MUTS, BASE, FUSIONS, MUT, MUTS, OWN, useful } from '../src/data/mutations.ts';
+import { COSTUME } from '../src/gfx/costumes.ts';
 import { Tile } from '../src/gfx/tiles.ts';
 import { cellAt, DIRS, makeFloor, makeRoom, OPP } from '../src/game/dungeon.ts';
 import { offerMuts, readyFusions } from '../src/game/offer.ts';
@@ -44,12 +46,21 @@ test('mutações: ids únicos, textos em todos os níveis e fusões possíveis',
 });
 
 test('ofertas: sem repetição, respeitam o máximo e a fusão pronta aparece', () => {
-  const p = (muts: Record<string, number>) => ({ muts, st: { luck: 0 }, lv: (id: string) => muts[id] ?? 0 });
+  const p = (muts: Record<string, number>, frog = 0) => ({ frog, muts, st: { luck: 0 }, lv: (id: string) => muts[id] ?? 0 });
   for (let i = 0; i < 300; i++) { const o = offerMuts(p({ baba: MUT.baba.max }), 'level', new Rng(i)); assert.equal(o.length, 3); assert.equal(new Set(o).size, 3); assert.ok(!o.includes('baba')); }
   for (const f of FUSIONS) { const m = Object.fromEntries(f.from!.map((q) => [q, 1])); assert.ok(readyFusions(m).includes(f)); assert.ok(offerMuts(p(m), 'level', new Rng(1)).some((q) => FUSIONS.some((x) => x.id === q))); }
   for (let i = 0; i < 100; i++) for (const q of offerMuts(p({}), 'boss', new Rng(i))) assert.ok(MUT[q].rar >= 2);
   assert.deepEqual(offerMuts(p(Object.fromEntries(ALL_MUTS.map((m) => [m.id, m.max]))), 'level', new Rng(1)), []);
 });
+
+test('exclusivas: cada sapo tem as suas cinco, só ele recebe, e a primeira escolha sempre traz uma', () => {
+  FROGS.forEach((f, i) => {
+    assert.equal(OWN.filter((m) => m.own === i).length, 5, f.n); assert.ok(f.esp && f.lat && f.fato, f.n);
+    for (let s = 0; s < 150; s++) { const o = offerMuts({ frog: i, muts: {}, st: { luck: 0 }, lv: () => 0 }, 'level', new Rng(s)); assert.ok(o.some((q) => MUT[q].own === i), f.n); for (const q of o) assert.ok(useful(q, i), `${f.n} ← ${q}`); }
+  });
+});
+
+test('visual: toda mutação muda alguma coisa no sapo', () => { for (const m of ALL_MUTS) { const c = COSTUME[m.id]; assert.ok(c && (c.w?.length || c.top || c.eyes || c.mouth || c.skin), m.id); } });
 
 test('save: arquivo antigo, incompleto ou estragado vira um save válido', () => {
   const s = merge(fresh(), { larvae: 7, st: { kills: 'muitos', runs: 3 }, ach: null, o: { music: NaN, binds: { up: 'KeyI' } } });
