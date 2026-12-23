@@ -23,7 +23,7 @@ export const dim = (g: G, a = 0.6) => bg(g, 0x060a14, Math.min(0.94, a + 0.08));
 export function title(g: G, s: string, x: number, y: number, c: number = C.cream, al: 'c' | 'l' = 'c') { text(g, s, x, y + 2, { f: 'big', al, c: C.ink, out: C.ink }); text(g, s, x, y, { f: 'big', al, c, out: C.ink }); }
 export function keycap(g: G, s: string, x: number, y: number) { const w = Math.max(11, tw(s, 'tiny') + 6); box(g, x - w / 2, y - 6, w, 12, C.ink, 2); box(g, x - w / 2 + 1, y - 5, w - 2, 8, C.cream, 1); g.fillStyle = css(0xb8a884); g.fillRect(Math.round(x - w / 2) + 2, Math.round(y) + 3, Math.round(w) - 4, 1); text(g, s, x + 0.5, y - 4, { f: 'tiny', al: 'c', c: C.ink }); return w; }
 /** Linha de dicas de tecla, alinhada à direita ou ao centro. */
-export function hints(g: G, L: [string, string][], y = 344, x = W / 2) { let w = 0; for (const [k, s] of L) w += Math.max(11, tw(k, 'tiny') + 6) + 5 + tw(s) + 14; x = Math.round(x - (w - 14) / 2); for (const [k, s] of L) { const kw = Math.max(11, tw(k, 'tiny') + 6); keycap(g, k, x + kw / 2, y + 4); text(g, s, x + kw + 5, y, { c: C.cream, out: C.ink }); x += kw + 5 + tw(s) + 14; } }
+export function hints(g: G, L: [string, string][], y = 344, x = W / 2) { if (input.device === 'touch') return; let w = 0; for (const [k, s] of L) w += Math.max(11, tw(k, 'tiny') + 6) + 5 + tw(s) + 14; x = Math.round(x - (w - 14) / 2); for (const [k, s] of L) { const kw = Math.max(11, tw(k, 'tiny') + 6); keycap(g, k, x + kw / 2, y + 4); text(g, s, x + kw + 5, y, { c: C.cream, out: C.ink }); x += kw + 5 + tw(s) + 14; } }
 
 interface R { x: number; y: number; w: number; h: number }
 /** Foco por posição: o direcional vai pro item mais próximo naquela direção; o mouse simplesmente aponta. */

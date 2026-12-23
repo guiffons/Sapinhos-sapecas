@@ -17,6 +17,7 @@ let padPrev: Record<number, boolean[]> = {}, rep = 0, repDir = '';
 export const input = {
   device: 'kb' as Device, players: [blank(), blank()], coop: false, padCount: 0,
   /** entrada do amigo online, se houver */ remote: null as null | { mx: number; my: number; ax: number; ay: number; h: Record<Act, boolean> },
+  /** mirando pelas setas do teclado, sem mouse */ arrows: false,
   capture: null as null | ((code: string) => void), touch: null as null | { mx: number; my: number; ax: number; ay: number; fire: boolean; /** sem mira manual: o jogo escolhe o alvo */ auto: boolean; h: Partial<Record<Act, boolean>> },
 };
 export const down = (code: string) => keys.has(code);
@@ -47,19 +48,21 @@ export function pollInput(dt: number) {
   input.padCount = pads.length;
   const P = input.players, prev = P.map((p) => ({ ...p.h }));
   const kb = P[0]; kb.mx = kb.my = 0; for (const a of ACTS) { P[0].h[a] = false; P[1].h[a] = false; } P[1].mx = P[1].my = 0;
-  if (k.has(b.left) || k.has('ArrowLeft')) kb.mx--; if (k.has(b.right) || k.has('ArrowRight')) kb.mx++;
-  if (k.has(b.up) || k.has('ArrowUp')) kb.my--; if (k.has(b.down) || k.has('ArrowDown')) kb.my++;
+  const sh = S.o.arrows === 'shoot', ar = (c: string) => !sh && k.has(c); if (k.has(b.left) || ar('ArrowLeft')) kb.mx--; if (k.has(b.right) || ar('ArrowRight')) kb.mx++;
+  if (k.has(b.up) || ar('ArrowUp')) kb.my--; if (k.has(b.down) || ar('ArrowDown')) kb.my++;
   const l0 = hyp(kb.mx, kb.my); if (l0 > 1) { kb.mx /= l0; kb.my /= l0; }
-  kb.stick = input.device !== 'kb';
+  // setas atiram (notebook sem mouse); mexeu ou clicou com o mouse, a mira volta pra ele
+  const on = (c: string) => k.has(c) || hit.has(c), ax = sh ? +on('ArrowRight') - +on('ArrowLeft') : 0, ay = sh ? +on('ArrowDown') - +on('ArrowUp') : 0; if (ax || ay) { const l = hyp(ax, ay); kb.ax = ax / l; kb.ay = ay / l; input.arrows = true; } else if (mouse.moved > 0 || mouse.down) input.arrows = false; if (input.device !== 'kb') input.arrows = false;
+  kb.stick = input.device !== 'kb' || input.arrows;
   // `hit` cobre toques mais curtos que um quadro
-  const on = (c: string) => k.has(c) || hit.has(c); kb.h.fire = (mouse.down || mouse.click) && input.device === 'kb'; kb.h.jump = on(b.jump); kb.h.tongue = on(b.tongue) || mouse.rdown || hit.has('Mouse2'); kb.h.special = on(b.special); kb.h.interact = on(b.interact);
+  kb.h.fire = ((mouse.down || mouse.click) && input.device === 'kb') || !!(ax || ay); kb.h.jump = on(b.jump); kb.h.tongue = on(b.tongue) || mouse.rdown || hit.has('Mouse2'); kb.h.special = on(b.special); kb.h.interact = on(b.interact);
   const m = menu; for (const q in m) m[q as keyof Menu] = false;
   let nx = 0, ny = 0;
   pads.forEach((g, i) => {
     const pv = padPrev[g.index] ?? [], bt = g.buttons.map((x) => x.pressed || x.value > 0.4); padPrev[g.index] = bt;
     const just = (n: number) => !!bt[n] && !pv[n];
-    const ax = (n: number) => (Math.abs(g.axes[n] ?? 0) > DZ ? g.axes[n] : 0);
-    const lx = ax(0), ly = ax(1), rx = ax(2), ry = ax(3);
+    const pa = (n: number) => (Math.abs(g.axes[n] ?? 0) > DZ ? g.axes[n] : 0);
+    const lx = pa(0), ly = pa(1), rx = pa(2), ry = pa(3);
     if (bt.some(Boolean) || lx || ly || rx || ry) { if (!input.coop || pads.length > 1 && i === 0) input.device = 'pad'; }
     const who = input.coop && !input.remote ? (pads.length > 1 ? P[Math.min(i, 1)] : P[1]) : P[0];
     if (lx || ly) { who.mx = lx; who.my = ly; const l = hyp(lx, ly); if (l > 1) { who.mx /= l; who.my /= l; } }

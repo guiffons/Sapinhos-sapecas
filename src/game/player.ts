@@ -2,7 +2,7 @@ import { FROGS, type FrogDef } from '../data/frogs.ts';
 import { ALL_MUTS, BASE, FAMS, FUSIONS, MUT, SHOT_TINT, type Fam, type Stats } from '../data/mutations.ts';
 import { RUNES } from '../data/meta.ts';
 import { angDiff, clamp, hyp, TAU } from '../core/math.ts';
-import { input, mouse, rumble } from '../core/input.ts';
+import { hint, input, mouse, rumble } from '../core/input.ts';
 import { S } from '../core/save.ts';
 import { sfx, type Sfx } from '../core/audio.ts';
 import { LOOKS, type Pose, type Part_ } from '../gfx/frogs.ts';
@@ -59,7 +59,7 @@ export class Player {
     const j = this.lv('m_jorge'); if (j && c && !c.done) for (let i = 0; i <= j; i++) { const [x, y] = this.w.freeNear(this.x + Math.cos(i * 2.4) * 34, this.y + Math.sin(i * 2.4) * 26); this.mush(x, y, 16); } }
   mush(x: number, y: number, l: number) { this.w.allies.push({ k: 'mush', x, y, l, cd: 0.3 + Math.random() * 0.3, p: this, i: 0, t: 0, tmp: true, fl: 0 }); this.w.fx.puff(x, y, 6, 0xe08cec); }
   heal(n: number, quiet = false) { if (this.dead) return; const o = this.hp; this.hp = Math.min(this.mhp, this.hp + n); if (this.hp > o || !quiet) { sfx('heart'); this.w.fx.say(this.x, this.y - 34, '+' + n + ' ♥', 0xff7a7a, 'body', 1); this.w.fx.burst(this.x, this.y, 8, [0xff5a5a, 0xffc0c0], 60, { k: 1 }); } }
-  addPapo(n: number) { if (this.supT > 0) return; const o = this.papo; this.papo = Math.min(100, this.papo + n * this.st.papo); if (this.papo >= 100 && o < 100) { sfx('croak'); this.w.fx.say(this.x, this.y - 36, 'PAPO CHEIO!', 0xffd21c, 'body', 1.2); } }
+  addPapo(n: number) { if (this.supT > 0) return; const o = this.papo; this.papo = Math.min(100, this.papo + n * this.st.papo); if (this.papo >= 100 && o < 100) { sfx('croak'); this.w.fx.say(this.x, this.y - 36, input.device === 'touch' || this.idx ? 'PAPO CHEIO!' : `PAPO CHEIO! Aperte ${hint('special')}`, 0xffd21c, 'body', 1.8); } }
   hit(n = 1) {
     if (!this.vuln || this.w.leaving || this.frozen) return; const fx = this.w.fx;
     if (this.sh > 0) { this.sh--; this.inv = 0.9; sfx('shield'); fx.ring(this.x, this.y - 8, 30, 0x9ad4e8, 0.4, 4, false); fx.say(this.x, this.y - 30, 'BLOP!', 0x9ad4e8); return; }
@@ -70,7 +70,7 @@ export class Player {
   }
   die() {
     const w = this.w; if (this.ova || (this.lv('ova') && !this.ovaUsed)) { if (this.ova && !this.lv('ova')) this.ova = false; this.ovaUsed = true; this.ova = false; this.hp = Math.min(this.mhp, 3); this.inv = 2.5; w.eb = []; sfx('fusion'); w.fx.say(this.x, this.y - 40, 'RENASCEU!', 0x84ecb4, 'big', 1.8); w.fx.ring(this.x, this.y, 150, 0x84ecb4, 0.6, 6); w.fx.pop(0x84ecb4, 0.6); return; }
-    this.hp = 0; this.dead = true; this.deadT = 0; this.tg.on = false; sfx('die'); w.fx.shake(1); w.slowmo = 1.1; w.fx.burst(this.x, this.y, 30, [0xffffff, 0xb8ea5a], 160);
+    this.hp = 0; this.dead = true; this.deadT = 0; this.tg.on = false; for (const e of this.tg.en) e.grab = null; this.tg.en = []; sfx('die'); w.fx.shake(1); w.slowmo = 1.1; w.fx.burst(this.x, this.y, 30, [0xffffff, 0xb8ea5a], 160);
     if (w.players.every((p) => p.dead)) w.ui.over(false); else w.fx.say(this.x, this.y - 40, 'Limpe a sala pra reviver!', 0xffb0b0, 'body', 3);
   }
   revive(hp: number) { this.dead = false; this.hp = Math.min(this.mhp, hp); this.inv = 2; sfx('heart'); this.w.fx.ring(this.x, this.y, 40, 0x84ecb4, 0.5, 4); }
@@ -247,7 +247,7 @@ export class Player {
   turning(dt: number, mv: boolean) {
     // só troca de lado quando a mira passa bem da divisa: nada de ficar tremendo entre duas vistas
     const o8 = ((Math.PI / 2 - this.aim) / (Math.PI / 4) + 16) % 8, d8 = Math.abs(((o8 - this.seeO + 12) % 8) - 4); if (d8 > 0.68) this.seeO = octOf(this.aim); const a = this.seeO, m = mv && hyp(this.vx, this.vy) > 12 ? octOf(Math.atan2(this.vy, this.vx)) : a, g = octGap(m, a), body = Math.abs(g) <= 1 ? m : Math.abs(g) === 2 ? m + Math.sign(g) : a;
-    this.idle = this.still > 0 && this.mouth <= 0 && !this.tg.on && this.supT <= 0 && this.inv <= 0 && this.jt <= 0 && !this.w.en.some((e) => e.k !== 'dummy') ? this.idle + dt : 0; const c = (this.idle - 3.5) % 7; this.act = this.idle > 3.5 && this.ho < 3 && c < ACT_T ? act(this.frog, c) : null;
+    this.idle = this.still > 0 && this.mouth <= 0 && !this.tg.on && this.supT <= 0 && this.inv <= 0 && this.jt <= 0 && !this.w.en.some((e) => e.k !== 'dummy') ? this.idle + dt : 0; const c = (this.idle - 3.5) % 7; this.act = this.idle > 3.5 && this.ho < 3 && c < ACT_T ? act(this.frog, c, this.ho > 0) : null;
     // vira passando pelos quadros do meio, a cabeça sempre um tiquinho na frente
     this.turnT -= dt; this.spin -= dt; if (this.spin > 0) { this.bo = this.ho = Math.floor(this.w.t * 26) % 8; return; } if (this.turnT > 0) return; this.turnT = 0.03; const st = (o: number, to: number) => (o + Math.sign(octGap(o, ((to % 8) + 8) % 8)) + 8) % 8; this.ho = st(this.ho, a); const gb = octGap(this.bo, ((body % 8) + 8) % 8); if (gb) this.bo = st(this.bo, body); if (Math.abs(octGap(this.bo, this.ho)) > 1) this.bo = st(this.bo, this.ho);
   }

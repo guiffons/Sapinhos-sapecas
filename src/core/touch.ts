@@ -15,7 +15,7 @@ import { S } from './save.ts';
  * Tocar no ataque mira sozinho no alvo mais próximo; arrastar a partir dele mira na mão.
  */
 type K = 'move' | 'fire' | 'aim' | 'jump' | 'tongue' | 'special' | 'pause';
-interface F { k: K; x0: number; y0: number; x: number; y: number }
+interface F { k: K; x0: number; y0: number; x: number; y: number; /** já foi lido por um quadro */ seen?: boolean; end?: boolean }
 interface B { k: K; x: number; y: number; r: number; ic: string; c: number }
 const fs = new Map<number, F>(), hot: Partial<Record<K, number>> = {}; let pauseTap = false, cv: HTMLCanvasElement | null = null, g: CanvasRenderingContext2D, U = 2, saf = [0, 0, 0, 0], drawn = false, showAt = 0;
 const STICK = 46;
@@ -42,7 +42,9 @@ export function initTouch() {
     let b: B | null = null, bd = 18; for (const q of BT) { const d = hyp(q.x - x, q.y - y) - q.r; if (d < bd) { bd = d; b = q; } } const left = S.o.lefty ? x > innerWidth / 2 : x < innerWidth / 2, k: K = b ? b.k : left ? 'move' : 'aim';
     if (k === 'move' && [...fs.values()].some((f) => f.k === 'move')) return; fs.set(e.pointerId, { k, x0: b ? b.x : x, y0: b ? b.y : y, x, y }); hot[k] = app.t; if (b) navigator.vibrate?.(8);
   });
-  addEventListener('pointermove', (e) => { const f = fs.get(e.pointerId); if (f) { f.x = e.clientX; f.y = e.clientY; } }); const up = (e: PointerEvent) => { fs.delete(e.pointerId); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('blur', () => fs.clear());
+  addEventListener('pointermove', (e) => { const f = fs.get(e.pointerId); if (f) { f.x = e.clientX; f.y = e.clientY; } }); 
+  // toque mais curto que um quadro ainda vale: só sai da lista depois de lido uma vez
+  const up = (e: PointerEvent) => { const f = fs.get(e.pointerId); if (f && !f.seen && e.type === 'pointerup') f.end = true; else fs.delete(e.pointerId); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('blur', () => fs.clear());
   // iOS: sem isto, segurar o dedo abre a lupa e o menu de texto
   for (const t of ['touchstart', 'touchmove', 'gesturestart', 'dblclick']) document.addEventListener(t, (e) => { if (e.cancelable && !(e.target instanceof HTMLInputElement)) e.preventDefault(); }, { passive: false });
 }
@@ -52,8 +54,8 @@ const useMode = (w: World | null) => !!w && !!w.near[0] && (w.camp || !w.en.leng
 export function pollTouch() {
   if (app.modals.length || app.scene?.k !== 'play') fs.clear(); if (input.device !== 'touch') { input.touch = null; fs.clear(); return; }
   const t = { mx: 0, my: 0, ax: 0, ay: 0, fire: false, auto: true, h: {} as Partial<Record<Act, boolean>> };
-  for (const f of fs.values()) {
-    let dx = f.x - f.x0, dy = f.y - f.y0; const l = hyp(dx, dy);
+  for (const [id, f] of fs) {
+    f.seen = true; if (f.end) fs.delete(id); let dx = f.x - f.x0, dy = f.y - f.y0; const l = hyp(dx, dy);
     if (f.k === 'move') { if (l > STICK) { f.x0 = f.x - (dx / l) * STICK; f.y0 = f.y - (dy / l) * STICK; } if (l > 7) { const v = clamp((l - 4) / 26, 0, 1); t.mx = (dx / l) * v; t.my = (dy / l) * v; } }
     else if (f.k === 'fire' || f.k === 'aim') { if (l > (f.k === 'fire' ? 24 : 12)) { t.ax = dx / l; t.ay = dy / l; t.auto = false; t.fire = true; } else if (f.k === 'fire') { if (useMode(app.world)) t.h.interact = true; else t.fire = true; } }
     else if (f.k !== 'pause') t.h[f.k] = true;
@@ -74,6 +76,7 @@ export function drawTouch(w: World | null) {
     // anel de recarga: enche conforme o botão volta
     const v = b.k === 'special' ? p.papo / 100 : b.k === 'jump' ? (p.jch > 0 ? 1 : 1 - clamp(p.jcd / (0.95 * p.st.jumpCd), 0, 1)) : b.k === 'tongue' ? 1 - clamp(p.tcd / (0.8 * p.st.tongueCd), 0, 1) : 1; if (b.k !== 'fire') { g.globalAlpha = 0.95; g.fillStyle = css(full ? 0xfff08c : C.cream); const n = Math.round(r * 5); for (let i = 0; i < n * v; i++) { const a = -1.5708 + (i / n) * 6.2832; g.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1); } }
     g.globalAlpha = dead ? 0.55 : 1; let ix = 0, iy = 0; if (b.k === 'fire' && h && !use_) { const dx = h.x - h.x0, dy = h.y - h.y0, l = hyp(dx, dy); if (l > 24) { ix = (dx / l) * r * 0.5; iy = (dy / l) * r * 0.5; g.fillStyle = css(C.cream); for (let i = 0; i < 6; i++) disc(g, x + (dx / l) * (r + 4 + i * 1.6), y + (dy / l) * (r + 4 + i * 1.6), 4 - i * 0.65); } } if (b.k === 'fire' && !use_) { const q = Math.round(r * 0.36), X = Math.round(x + ix), Y = Math.round(y + iy) - 1; g.fillStyle = css(C.ink); for (let i = 0; i < q * 8; i++) { const a = (i / (q * 8)) * 6.2832; g.fillRect(Math.round(X + Math.cos(a) * q) - 1, Math.round(Y + Math.sin(a) * q) - 1, 3, 3); } for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = q - 3; i < q + 5; i++) g.fillRect(X + a * i - 1, Y + c * i - 1, 3, 3); g.fillRect(X - 1, Y - 1, 3, 3); } else spr(g, icon(use_ ? 'event' : b.ic, use_ ? 1.5 : 1), x + ix, y + iy);
+    if (use_ || S.st.runs < 4) text(g, use_ ? 'usar' : { fire: 'atacar', jump: 'pular', tongue: 'língua', special: 'papo', move: '', aim: '', pause: '' }[b.k], x, y + r - 5, { al: 'c', f: 'tiny', c: C.white, out: C.ink });
     if (b.k === 'jump' && p.st.jumps > 1) text(g, String(p.jch), x + r - 3, y - r, { al: 'c', c: C.yellow, out: C.ink });
   }
   const m = held('move'); if (m) { const x = D(m.x0), y = D(m.y0), dx = m.x - m.x0, dy = m.y - m.y0, l = Math.max(1, hyp(dx, dy)), k = Math.min(l, STICK) / l; g.globalAlpha = 0.34; g.fillStyle = css(C.ink); disc(g, x, y, D(STICK + 14)); g.globalAlpha = 0.5; g.fillStyle = css(0x3a5a5c); disc(g, x, y, D(STICK + 10)); g.globalAlpha = 0.95; g.fillStyle = css(C.ink); disc(g, x + D(dx * k), y + D(dy * k) + 2, D(27)); g.fillStyle = css(0xb8ea5a); disc(g, x + D(dx * k), y + D(dy * k), D(25)); g.fillStyle = css(0xe4ff9c); disc(g, x + D(dx * k) - 3, y + D(dy * k) - 4, D(7)); }

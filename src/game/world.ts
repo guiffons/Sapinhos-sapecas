@@ -34,6 +34,9 @@ export class World {
   fx = new Fx(); t = 0; cx = 0; cy = 0; clear = true; waves = 0; waveT = 0; bossE: Enemy | null = null; dark = 0; ui!: Ui; flow!: Int16Array; flowT = 0; nid = 1; leaving = false; slowmo = 0; spikeT = 0; combo = 0; comboT = 0; near: (Actor | null)[] = [null, null]; dummyHp = 0; dps: { t: number; v: number }[] = []; banner = { a: '', b: '', t: 0 }; private later: { t: number; f: () => void }[] = [];
   constructor(camp: boolean) { this.camp = camp; }
 
+  /** baú abrindo: ninguém sai da sala antes do prêmio */ busy = false;
+  /** Recolhe o que ficou no chão antes de sair, pra ninguém perder mosca nem DNA por ter pressa. Coração que não cabe fica guardado na sala. */
+  sweep() { const p = this.players.find((q) => !q.dead); if (!p) return; const L = this.items; this.items = []; for (const i of L) { if (i.k === 'heart' && p.hp >= p.mhp) this.items.push(i); else this.take(i, p); } this.run.cell.st.items = this.items; }
   /** Agenda algo em tempo de jogo (respeita pausa e câmera lenta). Some ao trocar de sala. */
   after(t: number, f: () => void) { this.later.push({ t, f }); }
   // ------------------------------------------------------------ sala
@@ -41,7 +44,7 @@ export class World {
     c.data ??= makeRoom(c, this.run?.F.n ?? 0); const r = (this.room = c.data);
     if (!c.st.art) c.st.art = paintRoom(r.b, r.g, r.gw, r.gh, r.seed); this.art = c.st.art as RoomArt;
     for (const d of r.doors) { const [dx, dy] = DIRS[d.d]; d.to = this.camp ? null : cellAt(this.run.F, c.x + dx, c.y + dy) ?? null; }
-    this.en = []; this.shots = []; this.eb = []; this.pools = []; this.items = []; this.tele = []; this.later = []; this.acts = (c.st.acts as Actor[]) ?? []; this.fx.clear(); this.bossE = null; this.dark = 0; this.leaving = false; this.flow = new Int16Array(r.gw * r.gh); this.flowT = 0; this.near = [null, null];
+    this.en = []; this.shots = []; this.eb = []; this.pools = []; this.items = (c.st.items as Item[]) ?? []; this.busy = false; this.tele = []; this.later = []; this.acts = (c.st.acts as Actor[]) ?? []; this.fx.clear(); this.bossE = null; this.dark = 0; this.leaving = false; this.flow = new Int16Array(r.gw * r.gh); this.flowT = 0; this.near = [null, null];
     this.allies = this.allies.filter((a) => !a.tmp);
     const dr = from && r.doors.find((d) => d.d === from); let x = r.cx, y = r.cy + 10;
     if (dr) { const [dx, dy] = DIRS[dr.d]; x = dr.x - dx * 30; y = dr.y - dy * 30 + (dr.d === 'N' ? 8 : 0); }
@@ -68,10 +71,10 @@ export class World {
   }
   /** Salva no começo de cada andar; fechar o jogo não perde a partida. */
   checkpoint() { const r = this.run, p = this.players[0]; S.run = { frog: p.frog, floor: r.n, hp: p.hp, hpLost: 0, gold: r.gold, muts: { ...p.muts }, xp: r.xp, level: r.level, seed: r.seed, time: r.time, kills: r.kills, runes: r.runes, heat: r.heat, pacts: r.pacts, rerolls: r.rerolls, bonus: { ...p.bonus }, ova: p.ova, daily: false }; store(); }
-  nextFloor() { const r = this.run; r.n++; r.F = makeFloor(r.n, r.seed); r.rng = new Rng(r.seed + r.n * 7919); r.bossHit = false; this.enterFloor(); }
+  nextFloor() { const r = this.run; this.sweep(); r.n++; r.F = makeFloor(r.n, r.seed); r.rng = new Rng(r.seed + r.n * 7919); r.bossHit = false; this.enterFloor(); }
   reveal() { for (const d of this.run.cell.doors) { const [dx, dy] = DIRS[d], c = cellAt(this.run.F, this.run.cell.x + dx, this.run.cell.y + dy); if (c) c.st.known = true; } }
   go(d: Dir) {
-    const to = this.room.doors.find((q) => q.d === d)?.to; if (!to || this.leaving) return; this.leaving = true; this.run.cell.st.acts = this.acts; sfx('door');
+    const to = this.room.doors.find((q) => q.d === d)?.to; if (!to || this.leaving || this.busy) return; this.leaving = true; this.run.cell.st.acts = this.acts; this.sweep(); sfx('door');
     this.ui.fade(() => {
       const r = this.run; r.cell = to; this.loadRoom(to, OPP[d]); this.reveal(); this.players.forEach((p) => p.newRoom());
       // salas pintadas ocupam memória: guarda só as últimas

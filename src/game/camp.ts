@@ -15,7 +15,7 @@ export function makeCamp(ui: World['ui'], coop: boolean): World {
 export function fill(w: World) {
   const { cx, cy, gw } = w.room, r = w.room; w.acts = []; w.en = []; const solid = (x: number, y: number, a = 1, b = 1) => { for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) r.block[(Math.floor((y - 4) / 16) - j) * gw + Math.floor((x - (a - 1) * 8) / 16) + i] = 1; };
   const act = (k: string, x: number, y: number, label: string, use: (() => void) | null, o: Partial<Actor> = {}) => { const a: Actor = { k, v: 0, x, y, r: use ? 36 : 0, label: () => label, use: () => use?.(), t: Math.random() * 6, ...o }; w.acts.push(a); return a; };
-  act('fire', cx, cy + 16, '', null); solid(cx, cy + 16, 2, 1); act('well', cx, cy - 104, 'Pular no Poço', () => w.ui.open('well'), { r: 64, glow: 0x6cb0ff }); solid(cx, cy - 104, 5, 2);
+  act('fire', cx, cy + 16, '', null); solid(cx, cy + 16, 2, 1); act('well', cx, cy - 104, 'Pular no Poço', () => w.ui.open('well'), { r: 64, glow: 0x6cb0ff }); solid(cx, cy - 92, 5, 3);
   act('runestone', cx - 104, cy - 108, 'Runas', () => w.ui.open('runes'), { glow: 0x84ecb4 }); solid(cx - 104, cy - 108, 2); act('board', cx + 108, cy - 112, 'Conquistas e Brejopédia', () => w.ui.open('board'), { r: 38 }); solid(cx + 108, cy - 112, 3);
   act('tent', cx - 236, cy - 96, '', null); solid(cx - 236, cy - 96, 4); act('tent', cx + 228, cy - 80, '', null, { v: 1 }); solid(cx + 228, cy - 80, 4);
   act('cauldron', cx - 168, cy - 10, '', null, { glow: 0x9dff7a }); solid(cx - 168, cy - 10, 2); act('npc', cx - 208, cy + 2, 'Falar com o Vovô Xamã', () => w.ui.open('shaman'), { npc: 7, r: 46 }); act('mirror', cx + 178, cy + 14, 'Chapéus', () => w.ui.open('hats'), { glow: 0x9ad4e8 }); solid(cx + 178, cy + 14, 2);

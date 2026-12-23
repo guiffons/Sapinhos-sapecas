@@ -9,11 +9,11 @@ import { hut, island, OF, HZ } from './brejo.ts';
 type G = CanvasRenderingContext2D;
 const big = new Map<string, Sprite>();
 /** Retrato grande "repintado": o mesmo sapo, com textura de pele, verrugas, brilho molhado, íris raiada e luz dourada de um lado. */
-export function portraitBig(i: number, p: Pose, hat: string, S = 6, flip = false): Sprite {
-  const key = [i, p.mouth ?? 0, p.blink ?? 0, p.throat ?? 0, p.eyes ?? 0, hat, S, flip].join('|'); let out = big.get(key); if (out) return out; if (big.size > 40) big.clear();
-  const b = frog(i, { ...p, dir: 1 }, { s: S, hat }), w = b.c.width, h = b.c.height, [cv, g] = mk(w, h), OX = flip ? w - b.ox : b.ox; if (flip) { g.translate(w, 0); g.scale(-1, 1); } g.drawImage(b.c, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); const im = g.getImageData(0, 0, w, h), D = new Uint32Array(im.data.buffer), src = D.slice(), L = LOOKS[i], K = L.skin, kset = new Set<number>(K);
+export function portraitBig(i: number, p: Pose, hat: string, S = 6): Sprite {
+  const key = [i, p.mouth ?? 0, p.blink ?? 0, p.throat ?? 0, p.eyes ?? 0, hat, S].join('|'); let out = big.get(key); if (out) return out; if (big.size > 40) big.clear();
+  const b = frog(i, { ...p, dir: 0 }, { s: S, hat }), w = b.c.width, h = b.c.height, [cv, g] = mk(w, h); g.drawImage(b.c, 0, 0); const im = g.getImageData(0, 0, w, h), D = new Uint32Array(im.data.buffer), src = D.slice(), L = LOOKS[i], K = L.skin, kset = new Set<number>(K);
   const at = (x: number, y: number) => { if (x < 0 || y < 0 || x >= w || y >= h) return -1; const v = src[y * w + x]; return v >>> 24 ? ((v & 255) << 16) | (v & 0xff00) | ((v >> 16) & 255) : -1; }, lum = (c: number) => ((c >> 16) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11);
-  const er = 3.7 * L.eye * S + 1, ex = 8.6 * L.hw, E = [1, -1].map((d) => { const x = d * ex, z = (2.4 - x) * 0.7071; return [OX + (x + 2.4) * 0.7071 * S * (flip ? -1 : 1), b.oy + (-22.5 + (z - 2.4) * 0.09) * S]; }), iris = (c: number) => Math.hypot((c >> 16) - (L.iris >> 16), ((c >> 8) & 255) - ((L.iris >> 8) & 255), (c & 255) - (L.iris & 255)) < 100, eye = (x: number, y: number) => E.find((e) => Math.hypot(x - e[0], y - e[1]) < er);
+  const er = 3.7 * L.eye * S + 1, ex = 8.6 * L.hw, E = [1, -1].map((d) => { return [b.ox + d * ex * S, b.oy - 22.5 * S]; }), iris = (c: number) => Math.hypot((c >> 16) - (L.iris >> 16), ((c >> 8) & 255) - ((L.iris >> 8) & 255), (c & 255) - (L.iris & 255)) < 100, eye = (x: number, y: number) => E.find((e) => Math.hypot(x - e[0], y - e[1]) < er);
   const top = b.oy - 27 * S, put = (x: number, y: number, c: number) => { if (x >= 0 && y >= 0 && x < w && y < h) D[y * w + x] = 0xff000000 | ((c & 255) << 16) | (c & 0xff00) | (c >> 16); };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     let c = at(x, y); if (c < 0) continue; const e = eye(x, y), dark = lum(c) < 40, body = y > top;
@@ -27,7 +27,7 @@ export function portraitBig(i: number, p: Pose, hat: string, S = 6, flip = false
   }
   // verrugas: luz em cima, sombra embaixo
   for (let gy = Math.round(top); gy < h; gy += 13) for (let gx = 0; gx < w; gx += 15) { const x = gx + Math.floor(hash2(gx, gy, 1) * 12), y = gy + Math.floor(hash2(gx, gy, 2) * 10), r = 1.4 + hash2(gx, gy, 3) * (L.warts ? 3.4 : 2), k = K.indexOf(at(x, y)); if (k < 2 || eye(x, y) || hash2(gx, gy, 4) < 0.3) continue; let ok = true; for (let a = 0; a < 6.2; a += 0.785) if (!kset.has(at(Math.round(x + Math.cos(a) * (r + 3)), Math.round(y + Math.sin(a) * (r + 3))))) ok = false; if (!ok) continue; for (let v = -4; v <= 4; v++) for (let u = -5; u <= 5; u++) { const d = Math.hypot(u, v * 1.25); if (d > r + 0.6) continue; put(x + u, y + v, u + v * 1.6 < -r * 0.7 ? K[Math.min(5, k + 1)] : u + v * 1.6 > r * 0.7 ? K[k - 1] : K[k]); } }
-  g.putImageData(im, 0, 0); out = { c: cv, ox: OX, oy: b.oy }; big.set(key, out); return out;
+  g.putImageData(im, 0, 0); out = { c: cv, ox: b.ox, oy: b.oy }; big.set(key, out); return out;
 }
 /** Mão do sapo apoiada no tronco. */
 export const hand = (i: number): Sprite => cached('maozona' + i, () => { const L = LOOKS[i], F = L.toes ?? L.skin, P = new Pix(60, 46, 30, 16); P.vol([[0, -3, 14, 7]], L.skin); for (const [x, l] of [[-14, 5], [-5, 9], [5, 10], [14, 6]]) { const Q = new Pix(60, 46, 30, 16); Q.vol([[x * 0.8, 1, 4, 6], [x, l, 3.4, 6]], F); if (L.pads) { Q.ell(x, l + 5, 5, 4, F[3]); Q.ell(x - 1, l + 4, 3, 1.6, F[4]); Q.px(x - 2, l + 3, F[5], 2, 1); } else { Q.px(x - 2, l + 2, F[4], 2, 1); } Q.outline(C.ink); for (let k = 0; k < Q.d.length; k++) if (Q.d[k] >= 0) P.d[k] = Q.d[k]; } P.outline(C.ink); return P; });
