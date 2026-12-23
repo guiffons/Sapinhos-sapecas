@@ -1,327 +1,98 @@
-/**
- * Procedural 5x5 Dungeon Graph Generation with Winding Path to Boss, Multi-Wave Rooms, Shrines, Shop, Treasure & Totems
- */
+import { Rng } from '../core/math.ts';
+import { BIOMES, CAMP_BIOME, Tile, type Biome } from '../gfx/tiles.ts';
 
-import { CH, IT, RAR_INFO } from './constants.ts';
+export type RoomKind = 'start' | 'combat' | 'elite' | 'chest' | 'shop' | 'event' | 'shrine' | 'boss' | 'camp';
+export type Dir = 'N' | 'S' | 'W' | 'E';
+export const DIRS: Record<Dir, [number, number]> = { N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0] };
+export const OPP: Record<Dir, Dir> = { N: 'S', S: 'N', W: 'E', E: 'W' };
+export interface Door { d: Dir; /** centro do portão, em px */ x: number; y: number; to: Cell | null }
+export interface PropE { k: string; v: number; x: number; y: number; hp: number; /** tile bloqueado */ t: number; solid: boolean; tnt?: boolean; sh: number }
+export interface RoomData { b: Biome; gw: number; gh: number; g: Uint8Array; /** 1 = prop sólido */ block: Uint8Array; doors: Door[]; props: PropE[]; torches: { x: number; y: number }[]; seed: number; cx: number; cy: number }
+export interface Cell { x: number; y: number; kind: RoomKind; seen: boolean; done: boolean; doors: Dir[]; seed: number; data?: RoomData; /** estado que persiste ao voltar */ st: Record<string, unknown>; dist: number }
+export interface Floor { n: number; cells: Map<string, Cell>; start: Cell; boss: Cell }
+const key = (x: number, y: number) => x + ',' + y;
 
-export interface CellDoors {
-  N: boolean;
-  S: boolean;
-  W: boolean;
-  E: boolean;
-}
-
-export type RoomType = 'none' | 'start' | 'combat' | 'shop' | 'treasure' | 'boss' | 'shrine';
-
-export interface ShopPedestal {
-  x: number;
-  y: number;
-  t: 'hp' | 'key' | 'ankh_or_it' | 'it';
-  nm?: string;
-  ds?: string;
-  k?: number;
-  cost: number;
-  sold: boolean;
-}
-
-export interface ChestProp {
-  x: number;
-  y: number;
-  spawned?: boolean;
-  open: boolean;
-  k: number;
-}
-
-export interface TotemProp {
-  x: number;
-  y: number;
-  state: number; // 0 = ready, 1 = active elite wave, 2 = cleared
-}
-
-export interface ShrineProp {
-  x: number;
-  y: number;
-  kind: 'blood' | 'fortune' | 'spring';
-  used: boolean;
-  pactId?: string;
-}
-
-export interface DungeonCell {
-  gx: number;
-  gy: number;
-  active: boolean;
-  type: RoomType;
-  vis: boolean;
-  clear: boolean;
-  lay: number;
-  dist: number;
-  wavesTotal: number;
-  waveCur: number;
-  wave?: number;
-  maxWaves?: number;
-  doors: CellDoors;
-  locked: boolean;
-  chest: ChestProp | null;
-  shop: ShopPedestal[] | null;
-  coopChest: ChestProp | null;
-  totem: TotemProp | null;
-  shrine: ShrineProp | null;
-}
-
-export function createPseudoRandom(seed: number) {
-  let s = (seed | 0) || 1;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return s / 2147483647;
-  };
-}
-
-export function rollItemByRarity(
-  r: () => number,
-  minR = 0,
-  maxR = 3,
-  frogIdx = 0,
-  luckBonus = 0
-): number {
-  const roll = r() + luckBonus;
-  let targetR = minR;
-  if (roll > 0.94) targetR = 3;
-  else if (roll > 0.78) targetR = 2;
-  else if (roll > 0.48) targetR = 1;
-  targetR = Math.max(minR, Math.min(maxR, targetR));
-
-  const affList = CH[frogIdx]?.aff || [];
-  const affPool: number[] = [];
-  const genPool: number[] = [];
-
-  IT.forEach((it, idx) => {
-    if (it[2] === targetR) {
-      genPool.push(idx);
-      if (affList.includes(idx)) affPool.push(idx);
+/** Gera o mapa do andar: árvore com becos sem saída; o chefe fica no beco mais distante. */
+export function makeFloor(n: number, seed: number): Floor {
+  const rng = new Rng(seed * 31 + n * 977 + 7), want = 10 + Math.min(3, n);
+  for (let tries = 0; ; tries++) {
+    const cells = new Map<string, Cell>(), mk = (x: number, y: number, dist: number): Cell => { const c: Cell = { x, y, kind: 'combat', seen: false, done: false, doors: [], seed: rng.i(1, 1e9), st: {}, dist }; cells.set(key(x, y), c); return c; };
+    const start = mk(0, 0, 0), q = [start]; let guard = 0;
+    while (cells.size < want && guard++ < 400) {
+      const c = rng.pick(q), d = rng.pick(['N', 'S', 'W', 'E'] as Dir[]), [dx, dy] = DIRS[d], x = c.x + dx, y = c.y + dy;
+      if (cells.has(key(x, y)) || Math.abs(x) > 4 || Math.abs(y) > 3) continue;
+      let nb = 0; for (const [a, b] of Object.values(DIRS)) if (cells.has(key(x + a, y + b))) nb++;
+      if (nb > 1 || (c === start && start.doors.length > 2)) continue;
+      const m = mk(x, y, c.dist + 1); c.doors.push(d); m.doors.push(OPP[d]); q.push(m);
     }
-  });
-
-  if (affPool.length && r() < 0.65) {
-    return affPool[Math.floor(r() * affPool.length)];
+    const ends = [...cells.values()].filter((c) => c !== start && c.doors.length === 1).sort((a, b) => b.dist - a.dist);
+    if ((ends.length < 4 || ends[0].dist < 4) && tries < 300) continue;
+    const boss = ends.shift()!; boss.kind = 'boss'; start.kind = 'start';
+    const spec: RoomKind[] = ['chest', 'shop', 'elite', 'event']; if (n > 0) spec.push('shrine');
+    const rest = rng.shuf([...cells.values()].filter((c) => c.kind === 'combat' && !ends.includes(c)));
+    for (const k of spec) { const c = ends.shift() ?? rest.shift(); if (c) c.kind = k; }
+    start.seen = start.done = true;
+    return { n, cells, start, boss };
   }
-  return genPool.length ? genPool[Math.floor(r() * genPool.length)] : 0;
 }
+export const cellAt = (f: Floor, x: number, y: number) => f.cells.get(key(x, y));
 
-export function generateDungeonGrid(
-  bIdx: number,
-  seed: number,
-  frogIdx = 0,
-  luckBonus = 0
-): DungeonCell[][] {
-  const r = createPseudoRandom(seed + bIdx * 7919);
-  const grid: DungeonCell[][] = Array.from({ length: 5 }, (_, gy) =>
-    Array.from({ length: 5 }, (_, gx) => ({
-      gx,
-      gy,
-      active: false,
-      type: 'none',
-      vis: false,
-      clear: false,
-      lay: 0,
-      dist: 0,
-      wavesTotal: 1,
-      waveCur: 1,
-      doors: { N: false, S: false, W: false, E: false },
-      locked: false,
-      chest: null,
-      shop: null,
-      coopChest: null,
-      totem: null,
-      shrine: null,
-    }))
-  );
-
-  const cells: DungeonCell[] = [];
-  const addCell = (gx: number, gy: number, type: RoomType = 'combat'): DungeonCell => {
-    const c = grid[gy][gx];
-    if (!c.active) {
-      c.active = true;
-      c.type = type;
-      c.lay = (gx * 7 + gy * 13 + bIdx * 5) % 4;
-      cells.push(c);
-    }
-    return c;
-  };
-
-  const linkDoors = (
-    c1: DungeonCell,
-    c2: DungeonCell,
-    d1: keyof CellDoors,
-    d2: keyof CellDoors
-  ) => {
-    c1.doors[d1] = true;
-    c2.doors[d2] = true;
-  };
-
-  const startCell = addCell(2, 2, 'start');
-  startCell.vis = true;
-  startCell.clear = true;
-  startCell.dist = 0;
-
-  const dirs: Array<[number, number, keyof CellDoors, keyof CellDoors]> = [
-    [0, -1, 'N', 'S'],
-    [0, 1, 'S', 'N'],
-    [-1, 0, 'W', 'E'],
-    [1, 0, 'E', 'W'],
-  ];
-
-  // Phase 1: Carve a long winding primary spine (5 to 7 rooms deep) so the Boss is never right next to Start
-  let cx = 2;
-  let cy = 2;
-  const spineTarget = 6 + Math.min(2, bIdx);
-  for (let step = 0; step < spineTarget * 4 && cells.length < spineTarget; step++) {
-    // Prefer unvisited neighbors to create a true winding corridor
-    const valid: Array<[number, number, keyof CellDoors, keyof CellDoors]> = [];
-    for (const d of dirs) {
-      const nx = cx + d[0];
-      const ny = cy + d[1];
-      if (nx >= 0 && nx < 5 && ny >= 0 && ny < 5 && !grid[ny][nx].active) {
-        valid.push(d);
-      }
-    }
-    if (valid.length > 0) {
-      const d = valid[Math.floor(r() * valid.length)];
-      const prev = grid[cy][cx];
-      const next = addCell(cx + d[0], cy + d[1], 'combat');
-      linkDoors(prev, next, d[2], d[3]);
-      cx = next.gx;
-      cy = next.gy;
-    } else {
-      break;
-    }
-  }
-
-  // Phase 2: Expand side branches to reach 12–15 rooms total per floor
-  const targetCount = Math.min(16, 12 + Math.floor(r() * 3) + Math.min(2, bIdx));
-  let tries = 0;
-  while (cells.length < targetCount && tries++ < 300) {
-    const pick = cells[Math.floor(r() * cells.length)];
-    const d = dirs[Math.floor(r() * 4)];
-    const nx = pick.gx + d[0];
-    const ny = pick.gy + d[1];
-    if (nx >= 0 && nx < 5 && ny >= 0 && ny < 5) {
-      const wasActive = grid[ny][nx].active;
-      const next = addCell(nx, ny, 'combat');
-      // Only link tree edges or occasional loop (15% chance) so dungeon corridors stay long
-      if (!wasActive || r() < 0.15) {
-        linkDoors(pick, next, d[2], d[3]);
-      }
-    }
-  }
-
-  // Compute exact BFS shortest-path distance through connected doors from Start (2,2)
-  for (const c of cells) c.dist = 99;
-  startCell.dist = 0;
-  const queue: DungeonCell[] = [startCell];
-  while (queue.length > 0) {
-    const cur = queue.shift()!;
-    for (const [dx, dy, d1] of dirs) {
-      if (!cur.doors[d1]) continue;
-      const nx = cur.gx + dx;
-      const ny = cur.gy + dy;
-      if (nx >= 0 && nx < 5 && ny >= 0 && ny < 5) {
-        const nb = grid[ny][nx];
-        if (nb.active && nb.dist > cur.dist + 1) {
-          nb.dist = cur.dist + 1;
-          queue.push(nb);
-        }
-      }
-    }
-  }
-
-  // Ensure any isolated active cell (if any) is linked
-  for (const c of cells) {
-    if (c.dist === 99) {
-      for (const [dx, dy, d1, d2] of dirs) {
-        const nx = c.gx + dx;
-        const ny = c.gy + dy;
-        if (nx >= 0 && nx < 5 && ny >= 0 && ny < 5 && grid[ny][nx].active && grid[ny][nx].dist < 99) {
-          linkDoors(c, grid[ny][nx], d1, d2);
-          c.dist = grid[ny][nx].dist + 1;
-          break;
-        }
-      }
-    }
-  }
-
-  // Assign special rooms based on true BFS path distance from start (2,2)
-  const candidates = cells.filter((c) => !(c.gx === 2 && c.gy === 2));
-  candidates.sort((a, b) => b.dist - a.dist);
-
-  if (candidates.length > 0) {
-    const bossCell = candidates[0];
-    bossCell.type = 'boss';
-    bossCell.lay = 0;
-    bossCell.wavesTotal = 1;
-  }
-
-  if (candidates.length > 1) {
-    // Place shop at mid-distance so players earn flies before visiting the merchant
-    const midIdx = Math.min(candidates.length - 1, Math.max(1, Math.floor(candidates.length * 0.55)));
-    const shopCell = candidates[midIdx];
-    shopCell.type = 'shop';
-    shopCell.clear = true;
-    shopCell.lay = 0;
-    const kShop1 = rollItemByRarity(r, 0, 1, frogIdx, luckBonus);
-    let kShop2 = rollItemByRarity(r, 1, 3, frogIdx, luckBonus);
-    if (kShop2 === kShop1) kShop2 = (kShop2 + 1) % IT.length;
-    shopCell.shop = [
-      { x: 144, y: 168, t: 'hp', nm: 'CORAÇÃO FRESCO', ds: 'Restaura +1 Vida', cost: 20, sold: false },
-      { x: 208, y: 168, t: 'key', nm: 'CHAVE DE OSSO', ds: 'Abre Sala de Mutação', cost: 22, sold: false },
-      { x: 272, y: 168, t: 'ankh_or_it', k: kShop1, cost: RAR_INFO[IT[kShop1][2]].cost, sold: false },
-      { x: 336, y: 168, t: 'it', k: kShop2, cost: RAR_INFO[IT[kShop2][2]].cost, sold: false },
-    ];
-  }
-
-  if (candidates.length > 2) {
-    const treasCell =
-      candidates.find((c, i) => i >= 1 && c.type !== 'boss' && c.type !== 'shop') || candidates[1];
-    treasCell.type = 'treasure';
-    treasCell.clear = true;
-    treasCell.locked = true;
-    treasCell.lay = 0;
-    treasCell.chest = {
-      x: 240,
-      y: 162,
-      open: false,
-      k: rollItemByRarity(r, 1, 3, frogIdx, luckBonus),
-    };
-  }
-
-  // Assign multi-wave combat rooms and Swamp Shrines along the dungeon path
-  const shrineKinds: Array<'blood' | 'fortune' | 'spring'> = ['blood', 'fortune', 'spring'];
-  let shrinesPlaced = 0;
-
-  for (const c of cells) {
-    if (c.type === 'combat') {
-      // Rooms with BFS distance >= 2 have 2 combat waves so the journey to the boss is longer & deeper
-      c.wavesTotal = c.dist >= 2 ? 2 : 1;
-      c.waveCur = 1;
-      c.coopChest = {
-        x: 240,
-        y: 162,
-        spawned: false,
-        open: false,
-        k: rollItemByRarity(r, 1, 3, frogIdx, luckBonus),
-      };
-      c.totem = { x: 240, y: 76, state: 0 };
-
-      if (shrinesPlaced < 2 && c.dist >= 2 && r() < 0.35) {
-        c.shrine = {
-          x: 116,
-          y: 84,
-          kind: shrineKinds[(shrinesPlaced + bIdx) % shrineKinds.length],
-          used: false,
-        };
-        shrinesPlaced++;
-      }
-    }
-  }
-
-  return grid;
+const SMALL: RoomKind[] = ['chest', 'shop', 'event', 'shrine', 'start'];
+/** Constrói a sala de uma célula. Sempre garante que toda porta é alcançável a pé. */
+export function makeRoom(c: Cell, floor: number): RoomData {
+  const b = c.kind === 'camp' ? CAMP_BIOME : BIOMES[Math.min(4, floor)];
+  for (let tries = 0; ; tries++) { const r = tryRoom(c, b, new Rng(c.seed + tries * 101), tries > 24); if (r) return r; }
 }
+function tryRoom(c: Cell, b: Biome, rng: Rng, plain: boolean): RoomData | null {
+  const small = SMALL.includes(c.kind), bossR = c.kind === 'boss', camp = c.kind === 'camp';
+  const iw = camp ? 38 : small ? 20 : bossR ? 40 : rng.i(32, 42), ih = camp ? 24 : small ? 12 : bossR ? 25 : rng.i(18, 25);
+  const mx = Math.max(4, Math.ceil((42 - iw) / 2)), my = Math.max(5, Math.ceil((25 - ih) / 2)), gw = iw + mx * 2, gh = ih + my * 2;
+  const g = new Uint8Array(gw * gh).fill(Tile.Wall), block = new Uint8Array(gw * gh), at = (x: number, y: number) => y * gw + x;
+  const x0 = mx, y0 = my, x1 = mx + iw - 1, y1 = my + ih - 1, cx = Math.floor(gw / 2), cy = Math.floor(gh / 2);
+  const rect = (a: number, q: number, w: number, h: number, t: number) => { for (let y = q; y < q + h; y++) for (let x = a; x < a + w; x++) if (x >= x0 && y >= y0 && x <= x1 && y <= y1) g[at(x, y)] = t; };
+  rect(x0, y0, iw, ih, Tile.Floor);
+  // cantos cortados deixam a sala menos "caixa"
+  if (!b.straight || camp) for (const [sx, sy] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) { const k = camp ? 5 : rng.i(1, small ? 3 : 5); for (let i = 0; i < k; i++) for (let j = 0; j < k - i; j++) g[at(sx + (sx === x0 ? i : -i), sy + (sy === y0 ? j : -j))] = Tile.Wall; }
+  else if (!small && rng.ch(0.6)) { const k = rng.i(2, 4), h = rng.i(2, 3); for (const [sx, sy] of rng.shuf([[x0, y0], [x1 - k + 1, y0], [x0, y1 - h + 1], [x1 - k + 1, y1 - h + 1]]).slice(0, rng.i(1, 4))) rect(sx, sy, k, h, Tile.Wall); }
+  const props: PropE[] = [], put = (k: string, tx: number, ty: number, o: Partial<PropE> = {}) => { if (g[at(tx, ty)] !== Tile.Floor || block[at(tx, ty)]) return; const solid = o.solid ?? true; if (solid) block[at(tx, ty)] = 1; props.push({ k, v: b.id === 9 ? 0 : b.id, x: tx * 16 + 8, y: ty * 16 + 13, hp: 1e9, t: at(tx, ty), solid, sh: 0, ...o }); };
+  const breakable = (k: string) => ['pot', 'crate', 'barrel', 'tnt', 'bones'].includes(k);
+  if (!plain && !small && !camp) {
+    const lay = bossR ? 'boss' : rng.pick(['pilares', 'lagos', 'ilha', 'cruz', 'ruinas', 'espinhos', 'canal']);
+    const L = Tile.Liquid, W = Tile.Wall;
+    if (lay === 'pilares') for (const fx of [0.25, 0.5, 0.75]) for (const fy of [0.3, 0.72]) { if (rng.ch(0.8)) rect(Math.round(x0 + iw * fx) - 1, Math.round(y0 + ih * fy) - 1, rng.i(2, 3), 2, rng.ch(0.75) ? W : L); }
+    if (lay === 'lagos') for (let i = 0; i < rng.i(2, 4); i++) rect(rng.i(x0 + 2, x1 - 9), rng.i(y0 + 2, y1 - 6), rng.i(4, 8), rng.i(3, 5), L);
+    if (lay === 'ilha') { const w = rng.i(10, 14), h = rng.i(7, 9); rect(cx - (w >> 1), cy - (h >> 1), w, h, L); rect(cx - (w >> 1) + 3, cy - (h >> 1) + 2, w - 6, h - 4, Tile.Floor); rect(cx - 1, cy - (h >> 1), 3, h, Tile.Floor); if (rng.ch(0.5)) rect(cx - (w >> 1), cy - 1, w, 3, Tile.Floor); }
+    if (lay === 'cruz') { rect(cx - 6, cy - 1, 4, 2, W); rect(cx + 3, cy - 1, 4, 2, W); rect(cx - 1, cy - 5, 2, 3, W); rect(cx - 1, cy + 3, 2, 3, W); }
+    if (lay === 'ruinas') for (let i = 0; i < 6; i++) { const h = rng.ch(0.5); rect(rng.i(x0 + 3, x1 - 6), rng.i(y0 + 3, y1 - 4), h ? rng.i(3, 6) : 2, h ? 2 : rng.i(2, 4), rng.ch(0.8) ? W : L); }
+    if (lay === 'canal') { const v = rng.ch(0.5); if (v) { const x = rng.ch(0.5) ? cx - 9 : cx + 7; rect(x, y0, 3, ih, L); rect(x, cy - 1, 3, 3, Tile.Floor); rect(x, y0 + 2, 3, 2, Tile.Floor); rect(x, y1 - 3, 3, 2, Tile.Floor); } else { rect(x0, cy + 4, iw, 3, L); rect(cx - 2, cy + 4, 4, 3, Tile.Floor); rect(x0 + 4, cy + 4, 3, 3, Tile.Floor); rect(x1 - 6, cy + 4, 3, 3, Tile.Floor); } }
+    if (lay === 'espinhos') for (const [fx, fy] of [[0.28, 0.3], [0.72, 0.3], [0.28, 0.7], [0.72, 0.7]]) rect(Math.round(x0 + iw * fx) - 2, Math.round(y0 + ih * fy) - 1, 4, 3, Tile.Spike);
+    if (lay !== 'espinhos' && !bossR && b.id > 0 && rng.ch(0.35)) rect(rng.i(x0 + 3, x1 - 6), rng.i(y0 + 3, y1 - 4), 3, 3, Tile.Spike);
+    if (bossR && b.id !== 1) for (const [fx, fy] of [[0.12, 0.16], [0.88, 0.16], [0.12, 0.84], [0.88, 0.84]]) rect(Math.round(x0 + iw * fx) - 2, Math.round(y0 + ih * fy) - 1, 4, 3, b.id === 3 ? W : L);
+  }
+  if (camp) { rect(x0 + 1, y1 - 6, 8, 5, Tile.Liquid); rect(x1 - 9, y1 - 4, 9, 4, Tile.Liquid); }
+  // portas: corredor de 3 tiles cortando a parede
+  const doors: Door[] = [];
+  for (const d of c.doors) {
+    const [dx, dy] = DIRS[d]; let x = cx, y = cy, gx = 0, gy = 0;
+    while (x >= 0 && y >= 0 && x < gw && y < gh) { const inside = x >= x0 && x <= x1 && y >= y0 && y <= y1; for (let k = -1; k <= 1; k++) { const i = at(x + (dy ? k : 0), y + (dx ? k : 0)); if (!inside || g[i] === Tile.Wall) g[i] = Tile.Floor; if (!inside || Math.abs(x - cx) + Math.abs(y - cy) > 9 && (dx ? Math.min(x - x0, x1 - x) < 3 : Math.min(y - y0, y1 - y) < 3)) g[i] = Tile.Floor; } if (inside) { gx = x; gy = y; } x += dx; y += dy; }
+    doors.push({ d, x: gx * 16 + 8 + dx * 16, y: gy * 16 + 8 + dy * 16 + (d === 'N' ? 8 : 6), to: null });
+  }
+  // alcance a pé a partir do centro (sem contar líquido)
+  if (g[at(cx, cy)] !== Tile.Floor) { let ok = false; for (let r = 1; r < 6 && !ok; r++) for (let a = -r; a <= r && !ok; a++) if (g[at(cx + a, cy + r)] === Tile.Floor) ok = true; if (!ok) return null; }
+  const seen = new Uint8Array(gw * gh); let sx = cx, sy = cy; find: for (let r = 0; r < 8; r++) for (let a = -r; a <= r; a++) for (let q = -r; q <= r; q++) if (g[at(cx + a, cy + q)] === Tile.Floor) { sx = cx + a; sy = cy + q; break find; }
+  const st = [at(sx, sy)]; seen[st[0]] = 1; let cnt = 0;
+  while (st.length) { const i = st.pop()!; cnt++; for (const o of [1, -1, gw, -gw]) { const j = i + o; if (j >= 0 && j < g.length && !seen[j] && (g[j] === Tile.Floor || g[j] === Tile.Spike)) { seen[j] = 1; st.push(j); } } }
+  for (const d of doors) if (!seen[at(Math.floor(d.x / 16), clampI(Math.floor((d.y - 6) / 16), 0, gh - 1))]) return null;
+  let tot = 0; for (let i = 0; i < g.length; i++) if (g[i] === Tile.Floor || g[i] === Tile.Spike) { tot++; if (!seen[i]) g[i] = Tile.Wall; }
+  if (cnt < tot * 0.8) return null;
+  // objetos: nunca fecham passagem (precisam de vizinhança livre)
+  const open = (x: number, y: number, r: number) => { for (let a = -r; a <= r; a++) for (let q = -r; q <= r; q++) if (g[at(x + a, y + q)] !== Tile.Floor || block[at(x + a, y + q)]) return false; return true; };
+  const nearDoor = (x: number, y: number) => doors.some((d) => Math.abs(d.x / 16 - x) + Math.abs(d.y / 16 - y) < 5);
+  if (!camp) {
+    const n = small ? 5 : bossR ? 0 : rng.i(7, 13);
+    for (let i = 0; i < n * 5 && props.length < n; i++) { const x = rng.i(x0 + 1, x1 - 1), y = rng.i(y0 + 1, y1 - 1); if (!open(x, y, 1) || nearDoor(x, y) || (small && Math.abs(x - cx) < 6 && Math.abs(y - cy) < 4) || Math.abs(x - cx) + Math.abs(y - cy) < 4) continue; const k = rng.pick(b.props); put(k, x, y, breakable(k) ? { hp: 1, tnt: k === 'tnt' } : {}); if (breakable(k) && k !== 'tnt' && rng.ch(0.5)) { const x2 = x + rng.pick([-1, 1]); if (g[at(x2, y)] === Tile.Floor) put(k, x2, y, { hp: 1 }); } }
+  }
+  const torches: RoomData['torches'] = []; for (let x = x0 + 3; x < x1 - 2; x += rng.i(7, 10)) if (g[at(x, y0)] === Tile.Floor && g[at(x, y0 - 1)] === Tile.Wall && !camp) torches.push({ x: x * 16 + 8, y: y0 * 16 + 3 });
+  return { b, gw, gh, g, block, doors, props, torches, seed: c.seed, cx: cx * 16 + 8, cy: cy * 16 + 8 };
+}
+const clampI = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
